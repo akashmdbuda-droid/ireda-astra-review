@@ -436,6 +436,52 @@
     .chart-shell .highcharts-container {
       cursor: crosshair;
     }
+    .chart-key-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 14px;
+      padding: 7px 12px;
+      border-top: 1px solid var(--border);
+      background: var(--card);
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .key-dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      vertical-align: -1px;
+      margin-right: 4px;
+    }
+    .guide-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 10px 0 12px;
+    }
+    .guide-panel[hidden] { display: none; }
+    .guide-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    @media (max-width: 760px) { .guide-grid { grid-template-columns: 1fr; } }
+    .guide-item {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 11px 13px;
+      font-size: 12.5px;
+      line-height: 1.5;
+    }
+    .guide-item strong.g-title {
+      display: block;
+      font-size: 13px;
+      margin-bottom: 4px;
+      color: var(--fg);
+    }
     @media (max-width: 640px) {
       .hc-box { height: 350px; min-height: 350px; }
     }
@@ -613,79 +659,169 @@
             <section class="card" id="iredaWorkbenchCard">
               <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;">
                 <div>
-                  <strong style="font-size:15.5px;">IREDA.NS — Interactive 6-Timeframe Candlestick Proof (Ankur Agarwal TradeTiger Method)</strong>
-                  <div class="muted" style="font-size:12px;">Every Demand/Supply box starts directly at the <strong>origin Base candle (●)</strong> and extends right — switch <strong>Y → H → Q → M → W → D</strong> or click any step below to see exact candles.</div>
+                  <strong style="font-size:15.5px;">IREDA.NS — Interactive 6-Timeframe Candlestick Chart (Audited vs. Ankur Agarwal's IREDA Video)</strong>
+                  <div class="muted" style="font-size:12px;">Default <strong>Beginner (Clean)</strong> mode hides tested/garbage noise and shows plain-English Buy Zones &amp; Sell Walls. Switch to <strong>Advanced (Pro)</strong> for full TradeTiger codes &amp; tested layers.</div>
                 </div>
                 <div class="pill-row">
-                  <button type="button" class="pill-btn ir-tf" data-tf="Y">Yearly</button>
-                  <button type="button" class="pill-btn ir-tf" data-tf="H">Half-Yr</button>
-                  <button type="button" class="pill-btn ir-tf" data-tf="Q">Quarterly</button>
-                  <button type="button" class="pill-btn ir-tf" data-tf="M">Monthly</button>
-                  <button type="button" class="pill-btn ir-tf active" data-tf="W">Weekly</button>
-                  <button type="button" class="pill-btn ir-tf" data-tf="D">Daily</button>
-                  <button type="button" class="pill-btn active" id="btnIrZoneScope" title="Switch between showing ONLY zones from this timeframe vs ALL timeframes stacked">All TFs</button>
+                  <button type="button" class="pill-btn ir-mode active" data-mode="beginner" title="Clean chart: fresh key zones only + plain-English Buy/Sell labels">Beginner (Clean)</button>
+                  <button type="button" class="pill-btn ir-mode" data-mode="advanced" title="Pro TradeTiger codes (RBR/DBR/RB6-M) + optional tested layers">Advanced (Pro)</button>
+                  <button type="button" class="pill-btn" id="btnIrTested" style="display:none;" title="Show already-tested supply zones that Ankur dismissed as 'garbage'">Show Tested</button>
+                  <button type="button" class="pill-btn" id="btnIrZoneScope" style="display:none;" title="Overlay all timeframes stacked vs current timeframe clean view">All TFs</button>
                   <button type="button" class="btn primary" id="btnOpenIredaModal">Full Ticket &amp; Sizer ↗</button>
                 </div>
               </div>
 
+              <div class="pill-row" style="margin-bottom:8px;">
+                <span class="muted" style="font-size:11.5px;font-weight:700;margin-right:2px;">Timeframe:</span>
+                <button type="button" class="pill-btn ir-tf" data-tf="Y">Yearly</button>
+                <button type="button" class="pill-btn ir-tf" data-tf="H">Half-Yr</button>
+                <button type="button" class="pill-btn ir-tf" data-tf="Q">Quarterly</button>
+                <button type="button" class="pill-btn ir-tf" data-tf="M">Monthly</button>
+                <button type="button" class="pill-btn ir-tf active" data-tf="W">Weekly</button>
+                <button type="button" class="pill-btn ir-tf" data-tf="D">Daily</button>
+              </div>
+
               <div id="iredaProofCallout" class="subcard highlight" style="display:block;padding:10px 13px;font-size:12.5px;line-height:1.55;margin-bottom:10px;">
-                <strong>Step 3 · Weekly Proof (All 157 Weeks):</strong> On <strong>26 Oct 2026</strong>, IREDA fell to <strong>₹98.78</strong> — landing dead-center inside its 3-year-old untouched <strong>IPO 1-Red Weekly Demand Zone (2023-12-25: ₹95.55–₹103.85)</strong>, launching a +35% rally and printing a fresh follow-up <strong>RBR-W (₹110.40–₹118.30)</strong>.
+                <strong>Step 3 · Weekly Reversal &amp; Clear Air (Ankur's IREDA Video):</strong> On <strong>26 Oct 2026</strong>, IREDA fell to <strong>₹98.78</strong> — landing right on its 3-year-old <strong>IPO Single Red Candle (Dec 2023)</strong>, launching a +35% bounce and creating a fresh <strong>Buy Zone (₹110.4–₹118.3)</strong>. Because every sell ledge between ₹130 and ₹160 was already tested on the way down, the first real fresh <strong>Sell Wall / Target</strong> sits way up at <strong>₹167–₹186.6</strong>!
               </div>
 
               <div class="chart-shell">
                 <div id="iredaInlineOhlc" class="chart-ohlc-bar" aria-live="polite">Loading candle data…</div>
                 <div id="iredaInlineChart" class="hc-box"></div>
+                <div id="iredaKeyStrip" class="chart-key-strip"></div>
               </div>
 
               <!-- 5 Clickable Candle-by-Candle Proof Steps -->
               <div class="proof-steps" id="iredaProofSteps" role="group" aria-label="IREDA Demand and Supply candle proof walkthrough">
                 <button type="button" class="proof-btn" data-step="0" data-tf="H" data-zone="RBD-H">
                   <span class="mono" style="font-size:11px;font-weight:800;color:var(--muted);">1. YEARLY &amp; HALF-YEARLY</span>
-                  <strong style="font-size:12.5px;">0 Y/H Demand · RBD-H ₹200–₹310</strong>
-                  <span class="muted" style="font-size:11.5px;">2023-H2 &amp; 2024-H1 were straight green ERCs (no base). Only ATH supply overhead.</span>
+                  <strong style="font-size:12.5px;">0 Big Floors · ATH Wall ₹200+</strong>
+                  <span class="muted" style="font-size:11.5px;">Young 2023 IPO: no Yearly or Half-Yearly buy base yet, so rallies cap at Monthly supply.</span>
                 </button>
-                <button type="button" class="proof-btn" data-step="1" data-tf="Q" data-zone="RBR-Q">
+                <button type="button" class="proof-btn" data-step="1" data-tf="Q" data-zone="RB5-Q">
                   <span class="mono" style="font-size:11px;font-weight:800;color:var(--accent);">2. QUARTERLY FLOOR</span>
-                  <strong style="font-size:12.5px;">2024-Q1 RBR-Q (₹100.2–₹135.9)</strong>
-                  <span class="muted" style="font-size:11.5px;">2024-Q1 base → +38% Q2 ERC → ATH ₹310. Oct 2026 swept ₹98.78 &amp; snapped back.</span>
+                  <strong style="font-size:12.5px;">2024-Q1 Floor (₹100.2–₹135.9)</strong>
+                  <span class="muted" style="font-size:11.5px;">Ankur's RB5-Q: IREDA rotated inside this Quarterly floor all year before bouncing +35%.</span>
                 </button>
                 <button type="button" class="proof-btn active" data-step="2" data-tf="W" data-zone="IPO 1-Red">
                   <span class="mono" style="font-size:11px;font-weight:800;color:var(--green);">3. WEEKLY REVERSAL ★</span>
-                  <strong style="font-size:12.5px;">IPO 1-Red (₹95.6–₹103.9) → +35%</strong>
-                  <span class="muted" style="font-size:11.5px;">Dec 25, 2023 single red candle → Jan 15 Marubozu (+22%). Tapped Oct 26 @ ₹98.78!</span>
+                  <strong style="font-size:12.5px;">IPO 1-Red → Fresh DZ ₹110–₹118</strong>
+                  <span class="muted" style="font-size:11.5px;">Dec 2023 single red candle caught ₹98.78 and built fresh RB7-W buy zone (₹110.4–₹118.3).</span>
                 </button>
-                <button type="button" class="proof-btn" data-step="3" data-tf="M" data-zone="RBD-M">
-                  <span class="mono" style="font-size:11px;font-weight:800;color:var(--red);">4. MONTHLY CEILING</span>
-                  <strong style="font-size:12.5px;">RBD-M Supply (₹128.7–₹137.5)</strong>
-                  <span class="muted" style="font-size:11.5px;">May–Jun 2026 base + M-EMA20 (₹132.4) capped Nov's rally below F1-M ₹142.85.</span>
+                <button type="button" class="proof-btn" data-step="3" data-tf="M" data-zone="RB6-M">
+                  <span class="mono" style="font-size:11px;font-weight:800;color:var(--red);">4. REAL SELL WALL / TARGET</span>
+                  <strong style="font-size:12.5px;">Clear Air → ₹167–₹186.6 ★</strong>
+                  <span class="muted" style="font-size:11.5px;">Ankur proved ₹130–₹160 ledges are tested ("garbage") — first fresh wall is RB4-W/RB6-M!</span>
                 </button>
                 <button type="button" class="proof-btn" data-step="4" data-tf="D" data-zone="DBR-D">
-                  <span class="mono" style="font-size:11px;font-weight:800;color:var(--purple);">5. DAILY SWING BUY</span>
-                  <strong style="font-size:12.5px;">Plan A: ₹114.5–₹118.3 (SL ₹110.4)</strong>
-                  <span class="muted" style="font-size:11.5px;">Nov 16–18 base + 118M-sh Nov 19 ERC nested inside RBR-W + D-EMA20/50.</span>
+                  <span class="mono" style="font-size:11px;font-weight:800;color:var(--purple);">5. DAILY BUY ENTRIES</span>
+                  <strong style="font-size:12.5px;">3 Pullback Zones (₹114.5–₹118.3)</strong>
+                  <span class="muted" style="font-size:11.5px;">Tight daily entry inside Weekly RB7-W (SL &lt; ₹110.4), or trail if it climbs straight up.</span>
                 </button>
+              </div>
+            </section>
+
+            <!-- INTERACTIVE BEGINNER -> INTERMEDIATE -> ADVANCED LEARNING GUIDE -->
+            <section class="card" id="learningGuideCard">
+              <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+                <div>
+                  <strong style="font-size:15px;">How to Read This Chart — Beginner to Advanced Guide</strong>
+                  <div class="muted" style="font-size:12px;">Start at Level 1 if the Daily/Weekly chart feels busy, then step up to Level 3 for Ankur Agarwal's exact institutional edge.</div>
+                </div>
+                <div class="guide-tabs" role="tablist" aria-label="Chart learning level">
+                  <button type="button" class="pill-btn guide-tab active" data-guide="beginner">Level 1 · Beginner</button>
+                  <button type="button" class="pill-btn guide-tab" data-guide="intermediate">Level 2 · Intermediate</button>
+                  <button type="button" class="pill-btn guide-tab" data-guide="advanced">Level 3 · Advanced (Ankur Edge)</button>
+                </div>
+              </div>
+
+              <!-- LEVEL 1: BEGINNER -->
+              <div class="guide-panel" id="guide-beginner">
+                <div class="guide-grid">
+                  <div class="guide-item">
+                    <strong class="g-title">1. Reading Any Candlestick (Green vs. Red + Top Bar)</strong>
+                    A <strong>Green candle</strong> means buyers pushed price higher from Open (<code>O</code>) to Close (<code>C</code>). A <strong>Red candle</strong> means sellers won. Thin vertical lines (<strong>wicks</strong>) show prices that were rejected. Hover any candle and check <strong><code>Body %</code></strong> in the top bar: a small body (<code>≤50%</code>) is a <em>pause</em>; a huge body (<code>&gt;55%</code>) is an <em>explosive institutional move</em>!
+                  </div>
+                  <div class="guide-item">
+                    <strong class="g-title">2. What Blue/Green Boxes ("Buy Zones") Really Mean</strong>
+                    Big funds can't buy ₹500 Cr of stock in one second—when they start buying aggressively, price shoots up and leaves <strong>unfilled buy orders behind</strong>. That launchpad box is a <strong>Demand (Buy) Zone</strong>. When price later drifts back into that box, those waiting buy orders trigger again and bounce the stock!
+                  </div>
+                  <div class="guide-item">
+                    <strong class="g-title">3. What Red/Pink Boxes ("Sell Walls") &amp; ● Dots Mean</strong>
+                    A <strong>Sell Wall (Supply Zone)</strong> is the opposite: a price band where big sellers dumped stock earlier, leaving unfilled sell orders waiting—making it the smartest place to <strong>book profits</strong>. Every box begins at a colored <strong>● dot</strong> marking the exact candle that created it, and stretches right into the future.
+                  </div>
+                  <div class="guide-item">
+                    <strong class="g-title">4. Cyan &amp; Purple Lines (EMAs) + IREDA in 10 Seconds</strong>
+                    <strong>Cyan = EMA 20</strong> (short-term momentum) and <strong>Purple = EMA 50</strong> (medium trend). Right now on IREDA: buyers caught the fall at <strong>₹95.6–₹103.9</strong>, built a fresh Buy Zone at <strong>₹110.4–₹118.3</strong>, and above current price the first fresh Sell Wall / Target sits all the way up at <strong>₹167–₹186.6</strong>!
+                  </div>
+                </div>
+              </div>
+
+              <!-- LEVEL 2: INTERMEDIATE -->
+              <div class="guide-panel" id="guide-intermediate" hidden>
+                <div class="guide-grid">
+                  <div class="guide-item">
+                    <strong class="g-title">1. The 3-Candle Zone Formula (Leg-In → Base → ERC Leg-Out)</strong>
+                    Every institutional zone requires a <strong>Base Candle</strong> (small body <code>≤50%</code> of total range = brief battle/pause) immediately followed by an <strong>ERC (Exciting / Explosive Range Candle)</strong> with body <code>&gt;55%</code> bursting away. Strong departure = big unfilled institutional orders left inside the base.
+                  </div>
+                  <div class="guide-item">
+                    <strong class="g-title">2. The 4 Pattern Acronyms Decoded (RBR · DBR · RBD · DBD)</strong>
+                    <strong>Buy Zones (Demand):</strong> <code>RBR</code> = Rally-Base-Rally (uptrend continuation buy) · <code>DBR</code> = Drop-Base-Rally (bottom reversal buy).<br>
+                    <strong>Sell Walls (Supply):</strong> <code>RBD</code> = Rally-Base-Drop (top reversal sell wall) · <code>DBD</code> = Drop-Base-Drop (downtrend continuation sell wall). Suffix shows timeframe (<code>-D</code>, <code>-W</code>, <code>-M</code>, <code>-Q</code>).
+                  </div>
+                  <div class="guide-item">
+                    <strong class="g-title">3. Proximal vs. Distal Line (Exact Entry, Exit &amp; Stop)</strong>
+                    Each box has two edges: the <strong>Proximal Line</strong> (edge closest to current price, drawn at the Base candle's <em>body</em>, ignoring long wicks) is where you place <strong>buy entries or profit exits</strong> (front-run by 1%–2%). The <strong>Distal Line</strong> (outermost wick) is your <strong>structural stop-loss</strong>—if price closes beyond Distal, the zone failed.
+                  </div>
+                  <div class="guide-item">
+                    <strong class="g-title">4. Top-Down Cascade (Why We Check Y → H → Q → M → W → D)</strong>
+                    Never start on Daily! <strong>Quarterly &amp; Monthly</strong> tell you <em>where the major floor and profit ceiling are</em> (on IREDA: Q-floor ₹100–₹136, M-ceiling ₹170–₹186.6). <strong>Weekly &amp; Daily</strong> zoom inside that roadmap to give tight, high Risk:Reward entries (₹114.5–₹118.3, stop &lt; ₹110.4).
+                  </div>
+                </div>
+              </div>
+
+              <!-- LEVEL 3: ADVANCED -->
+              <div class="guide-panel" id="guide-advanced" hidden>
+                <div class="guide-grid">
+                  <div class="guide-item">
+                    <strong class="g-title">1. "Tested = Garbage" Supply-Chain Rule (Ankur's IREDA Video ★)</strong>
+                    A zone is strongest on its <strong>very first touch (FRESH)</strong>. Every rally during IREDA's 2025–26 downtrend already touched and absorbed the sell ledge directly above it (₹130–₹160). Ankur calls already-tested ledges <em>"garbage"</em>—leaving <strong>clear air straight up to Fresh RB4-W (₹167–₹175) &amp; RB6-M (₹170.1–₹186.6)</strong>! Switch chart to <strong>Advanced → Show Tested</strong> to inspect those absorbed shelves.
+                  </div>
+                  <div class="guide-item">
+                    <strong class="g-title">2. The Single Opposite Candle Rule ("1-Red in Rally")</strong>
+                    When a powerful green uptrend prints just <strong>one small red pause candle</strong> before exploding higher again, institutions quietly absorbed supply there. IREDA's <code>2023-12-25</code> single red week (₹95.55–₹103.85) went untouched for nearly 3 years—then reversed a 2-year bear market to the rupee at ₹98.78! (Backtested across Nifty 50: <strong>PF 1.66, +0.30R</strong>.)
+                  </div>
+                  <div class="guide-item">
+                    <strong class="g-title">3. Follow-Up Demand Zones &amp; How to Trail Winners</strong>
+                    Once price bounces off a big floor, watch for <strong>Follow-Up Weekly/Daily Demand Zones</strong> printed on the way up (like IREDA's fresh <code>RB7-W ₹110.4–₹118.3</code>). If price shoots up without pulling back, trail your stop underneath each <em>newly created</em> Weekly Demand Zone distal—letting you ride smoothly to <strong>₹167–₹170</strong> without guessing tops.
+                  </div>
+                  <div class="guide-item">
+                    <strong class="g-title">4. HTF Fuel Check + Sector &amp; Macro Risk Seatbelt</strong>
+                    Why book profits at <strong>₹160–₹170</strong> instead of praying for ₹250? Because IREDA has <strong>0 Yearly and 0 Half-Yearly Demand Zones</strong>—so Ankur notes its rally lacks mega-HTF fuel to break Fresh Monthly Supply (<code>RB6-M ₹170–₹186.6</code> &amp; <code>RB7-M ₹202–₹234</code>) on the first visit. Pair with <strong>Sector Sync</strong> (watch <code>RECLTD &gt; ₹259</code>) and Macro Cockpit Red Lights for full protection.
+                  </div>
+                </div>
               </div>
             </section>
 
             <section class="card">
               <div style="margin-bottom:10px;">
-                <strong style="font-size:15px;">IREDA Action Plan Summary (Reconciled With Daily Macro Cockpit)</strong>
+                <strong style="font-size:15px;">IREDA Action Plan Summary (Aligned With Ankur Agarwal's IREDA Video + Daily Macro Cockpit)</strong>
               </div>
               <div class="cards-grid">
                 <div class="subcard highlight">
-                  <div class="mono" style="font-weight:800;color:var(--accent);">PLAN A · Primary Swing Pullback</div>
-                  <div class="mono" style="font-size:16px;font-weight:800;">Buy ₹114.54 – ₹118.30</div>
-                  <div class="muted" style="font-size:12px;">Fresh follow-up <strong>RBR-W + DBR-D</strong> launched by 118M-share candle + Daily 20/50 EMA confluence. Hard stop: Weekly close &lt; <strong>₹110.40</strong>.</div>
+                  <div class="mono" style="font-weight:800;color:var(--accent);">PLAN A · Primary Pullback / Trailing Floor</div>
+                  <div class="mono" style="font-size:16px;font-weight:800;">Buy ₹110.40 – ₹118.30</div>
+                  <div class="muted" style="font-size:12px;">Ankur's fresh follow-up <strong>RB7-W</strong> (Daily core <strong>₹114.54–₹118.30</strong>) + Daily 20/50 EMA. Structural invalidation: Weekly close &lt; <strong>₹110.40</strong>. Note: Ankur warns price may climb via new follow-up zones without retesting ₹118!</div>
                 </div>
                 <div class="subcard">
-                  <div class="mono" style="font-weight:800;color:var(--green);">PLAN B · Sector-Drag Deep Retest</div>
+                  <div class="mono" style="font-weight:800;color:var(--green);">PLAN B · Deep Origin Retest</div>
                   <div class="mono" style="font-size:16px;font-weight:800;">Accumulate ₹95.55 – ₹103.85</div>
-                  <div class="muted" style="font-size:12px;">3-yr-old IPO <strong>1-Red-Candle Weekly DZ</strong> core + Nov 3 1-Red Daily DZ inside 2024-Q1 floor (where Oct 26 ₹98.78 launched +35%). Invalidation &lt; ₹95.55.</div>
+                  <div class="muted" style="font-size:12px;">3-yr-old IPO <strong>1-Red-Candle Weekly DZ</strong> + Ankur's origin <strong>RB6-W (₹98.78–₹99.50)</strong> inside Quarterly floor <strong>RB5-Q</strong>. Invalidation: Monthly close &lt; ₹95.55.</div>
                 </div>
                 <div class="subcard">
-                  <div class="mono" style="font-weight:800;color:var(--amber);">PLAN C · F1-M Achievement Breakout</div>
-                  <div class="mono" style="font-size:16px;font-weight:800;">Close &gt; ₹142.85 (Apr Peak)</div>
-                  <div class="muted" style="font-size:12px;">Currently capped by <strong>RBD-M Supply (₹128.69–₹137.45)</strong> + Monthly 20 EMA (₹132.4). A close &gt; ₹142.85 opens clean upside to <strong>₹166.2–₹186.6</strong>.</div>
+                  <div class="mono" style="font-weight:800;color:var(--red);">PROFIT EXIT · Ankur's First Fresh Supply Wall ★</div>
+                  <div class="mono" style="font-size:16px;font-weight:800;">Book ₹160 – ₹170 (Wall ₹167–₹186.6)</div>
+                  <div class="muted" style="font-size:12px;">Per Ankur's IREDA video, ledges from ₹130–₹160 are already tested ("garbage"). Trail stops under new Weekly DZs into <strong>RB4-W (₹167–₹175)</strong> + <strong>RB6-M (₹170.1–₹186.6)</strong>; second wall sits at <strong>RB7-M (₹202–₹234)</strong>.</div>
                 </div>
               </div>
             </section>
@@ -807,7 +943,9 @@
         <button type="button" class="pill-btn dlg-tf" data-tf="M">M</button>
         <button type="button" class="pill-btn dlg-tf active" data-tf="W">W</button>
         <button type="button" class="pill-btn dlg-tf" data-tf="D">D</button>
-        <button type="button" class="pill-btn active" id="btnDlgZoneScope" title="Show all timeframe zones stacked vs current timeframe only">All TFs</button>
+        <button type="button" class="pill-btn active" id="btnDlgMode" title="Switch between Beginner plain-English Clean View and Advanced Pro TradeTiger codes">Beginner</button>
+        <button type="button" class="pill-btn" id="btnDlgTested" style="display:none;" title="Show already-tested zones (Ankur's 'tested = garbage' ledges)">Tested</button>
+        <button type="button" class="pill-btn" id="btnDlgZoneScope" style="display:none;" title="Show all timeframe zones stacked vs clean timeframe view">All TFs</button>
         <button type="button" class="pill-btn active" id="btnDlgLabels" title="Toggle Demand & Supply text labels on chart">Labels</button>
         <form method="dialog" style="display:inline;">
           <button type="submit" class="btn" autofocus>Close ✕</button>
@@ -819,6 +957,7 @@
       <div class="chart-shell">
         <div id="dlgChartOhlc" class="chart-ohlc-bar" aria-live="polite">Loading candle data…</div>
         <div id="dlgChart" class="hc-box"></div>
+        <div id="dlgKeyStrip" class="chart-key-strip"></div>
       </div>
       <div id="dlgTicket" class="ticket-grid"></div>
       <div class="sizer-row">
@@ -859,11 +998,15 @@
       let modalStock = null;
       let modalTf = "W";
       let modalShowLabels = true;
-      let modalAllTfs = true;
+      let modalMode = "beginner"; // "beginner" (clean fresh + plain English) | "advanced" (full TradeTiger codes)
+      let modalShowTested = false;
+      let modalAllTfs = false;
       let modalChart = null;
       let iredaInlineTf = "W";
-      let iredaAllTfs = true;
-      let iredaHighlightKey = "IPO 1-Red";
+      let iredaMode = "beginner";
+      let iredaShowTested = false;
+      let iredaAllTfs = false;
+      let iredaHighlightKey = "";
       let iredaInlineChart = null;
       const rowMap = new Map(); // symbol -> <tr>
 
@@ -1327,9 +1470,12 @@
         if (!bars.length) return null;
 
         const showLabels = opts.showLabels !== false;
-        const allTfs = opts.allTfs !== false;
+        const mode = opts.mode || "beginner"; // "beginner" | "advanced"
+        const showTested = Boolean(opts.showTested);
+        const allTfs = Boolean(opts.allTfs);
         const highlightKey = opts.highlightKey || "";
         const ohlcBarEl = opts.ohlcBarId ? document.getElementById(opts.ohlcBarId) : null;
+        const keyStripEl = opts.keyStripId ? document.getElementById(opts.keyStripId) : null;
         const chartHeight = window.innerWidth <= 640 ? 350 : 450;
 
         const th = getChartColors();
@@ -1388,16 +1534,92 @@
 
         const tfRank = { Y: 6, H: 5, Q: 4, M: 3, W: 2, D: 1 };
         const curRank = tfRank[tf] || 2;
-        const visibleZones = (stock.zones_plot || []).filter((z) => {
-          if (highlightKey && z.pattern.includes(highlightKey)) return true;
-          if (!allTfs) return z.tf === tf;
-          // On higher timeframes (Y/H/Q), only show zones of same or higher TF so Daily noise doesn't clutter Yearly candles
-          if (curRank >= 4) return (tfRank[z.tf] || 1) >= curRank;
-          return true;
+        const isTestedZone = (z) => String(z.status || "").startsWith("TESTED") || z.status === "SWEPT_WICK";
+        const allStockZones = stock.zones_plot || [];
+        let hiddenTestedCount = 0;
+
+        const visibleZones = allStockZones.filter((z) => {
+          const isHi = !!(highlightKey && z.pattern.includes(highlightKey));
+          if (isHi) return true;
+
+          // Ankur's "Tested = Garbage" rule: hide tested/absorbed zones by default unless toggled in Advanced mode
+          // Exception: keep Quarterly IPO Floor (RB5-Q) visible on Q and M timeframes since it is the active structural floor
+          const isQuarterFloorOnQM = z.tf === "Q" && (tf === "Q" || tf === "M") && z.kind === "DEMAND";
+          if (isTestedZone(z) && !showTested && !isQuarterFloorOnQM) {
+            hiddenTestedCount++;
+            return false;
+          }
+
+          if (allTfs) {
+            if (curRank >= 4) return (tfRank[z.tf] || 1) >= curRank;
+            return true;
+          }
+
+          // Clean Timeframe-Smart Filter (mirrors Ankur Agarwal's TradeTiger charts — zero clutter!)
+          const zLo = Math.min(z.proximal, z.distal);
+          const zHi = Math.max(z.proximal, z.distal);
+          if (tf === "Y") return z.tf === "Y";
+          if (tf === "H") return z.tf === "H" || z.tf === "Y";
+          if (tf === "Q") return z.tf === "Q";
+          if (tf === "M") return z.tf === "M" || (z.tf === "Q" && z.kind === "DEMAND");
+          if (tf === "W") {
+            // Fresh Weekly + Monthly actionable levels (skip extreme far-away IPO floor < 60% of CMP in Beginner Clean View)
+            if (z.tf !== "W" && z.tf !== "M") return false;
+            if (mode === "beginner" && z.kind === "DEMAND" && zHi < stock.cmp * 0.65) return false;
+            return true;
+          }
+          if (tf === "D") {
+            // Daily Clean View: Fresh Daily + Fresh Weekly Demand/Target only (no noisy Daily micro-supply or distant macro walls)
+            if (z.tf !== "D" && z.tf !== "W") return false;
+            if (mode === "beginner" && z.kind === "DEMAND" && zHi < stock.cmp * 0.72) return false;
+            if (mode === "beginner" && z.kind === "SUPPLY" && z.tf === "D" && zHi < stock.cmp * 1.12) return false;
+            return true;
+          }
+          return z.tf === tf;
         });
 
+        const formatZoneLabel = (z, yLowVal, yHighVal) => {
+          if (mode === "advanced") {
+            const st = isTestedZone(z) ? ` [${z.status}]` : "";
+            return `${z.pattern}${st} · ₹${yLowVal}–₹${yHighVal}`;
+          }
+          const tfWord = { Y: "Yearly", H: "Half-Yr", Q: "Quarterly", M: "Monthly", W: "Weekly", D: "Daily" }[z.tf] || z.tf;
+          if (z.kind === "DEMAND") {
+            if (z.pattern.includes("IPO 1-Red")) return `IPO REVERSAL FLOOR · ₹${yLowVal}–₹${yHighVal}`;
+            if (z.pattern.includes("1-Red")) return `STRONG BUY (1-Red ${tfWord}) · ₹${yLowVal}–₹${yHighVal}`;
+            if (z.tf === "Q" || z.tf === "H") return `BIG FLOOR (${tfWord}) · ₹${yLowVal}–₹${yHighVal}`;
+            if (z.tf === "D") return `BUY ENTRY (${tfWord}) · ₹${yLowVal}–₹${yHighVal}`;
+            if (yHighVal < stock.cmp * 0.85) return `DEEP BUY FLOOR (${tfWord}) · ₹${yLowVal}–₹${yHighVal}`;
+            return `BUY ZONE (${tfWord}) · ₹${yLowVal}–₹${yHighVal}`;
+          } else {
+            if (z.tf === "H") return `ATH SELL WALL (${tfWord}) · ₹${yLowVal}–₹${yHighVal}`;
+            if (z.tf === "M" && yLowVal > stock.cmp * 1.50) return `MACRO SELL WALL (${tfWord}) · ₹${yLowVal}–₹${yHighVal}`;
+            if (z.tf === "M") return `MAJOR SELL WALL (${tfWord}) · ₹${yLowVal}–₹${yHighVal}`;
+            if (z.tf === "W") return `TARGET / SELL WALL (${tfWord}) · ₹${yLowVal}–₹${yHighVal}`;
+            return `NEAR RESISTANCE (${tfWord}) · ₹${yLowVal}–₹${yHighVal}`;
+          }
+        };
+
+        if (keyStripEl) {
+          const testedHint = hiddenTestedCount > 0 && !showTested
+            ? `<span style="margin-left:auto;color:var(--accent);font-weight:600;">Showing ${visibleZones.length} clean zones (${hiddenTestedCount} tested/absorbed hidden)</span>`
+            : `<span style="margin-left:auto;">Showing ${visibleZones.length} zones</span>`;
+          keyStripEl.innerHTML = mode === "beginner"
+            ? `<span><i class="key-dot" style="background:#38bdf8;"></i><strong>Blue/Green Box</strong> = Buy Zone (Support)</span>` +
+              `<span><i class="key-dot" style="background:#f43f5e;"></i><strong>Red/Pink Box</strong> = Sell Wall (Target/Exit)</span>` +
+              `<span><strong style="color:var(--fg);">● Dot</strong> = Origin Candle</span>` +
+              `<span><strong style="color:#38bdf8;">━ Cyan</strong> EMA 20 · <strong style="color:#d946ef;">━ Purple</strong> EMA 50</span>` +
+              testedHint
+            : `<span><i class="key-dot" style="background:#38bdf8;"></i>Fresh W/D DZ</span>` +
+              `<span><i class="key-dot" style="background:#22c55e;"></i>Fresh M / 1-Red DZ</span>` +
+              `<span><i class="key-dot" style="background:#f43f5e;"></i>Fresh Supply Wall</span>` +
+              `<span><strong style="color:var(--fg);">●</strong> Base Candle (Body ≤50% → ERC &gt;55%)</span>` +
+              `<span>Proximal = Body Edge · Distal = Wick</span>` +
+              testedHint;
+        }
+
         const plotLines = [];
-        if (stock.trade_plan && stock.trade_plan.f1_m) {
+        if (mode === "advanced" && stock.trade_plan && stock.trade_plan.f1_m) {
           plotLines.push({
             value: stock.trade_plan.f1_m,
             color: "#f59e0b",
@@ -1504,8 +1726,8 @@
                     const collide = !isHi && drawnLabelY.some((py) => Math.abs(py - lblY) < 16);
                     if (!collide) {
                       drawnLabelY.push(lblY);
-                      const lblTxt = `${z.pattern} · ₹${yLowVal}–₹${yHighVal}`;
-                      const lblX = Math.min(xStart + 8, pRight - Math.min(220, lblTxt.length * 6.2));
+                      const lblTxt = formatZoneLabel(z, yLowVal, yHighVal);
+                      const lblX = Math.min(xStart + 8, pRight - Math.min(270, lblTxt.length * 6.2));
                       const txt = this.renderer
                         .text(lblTxt, Math.max(pLeft + 6, lblX), lblY)
                         .css({
@@ -1688,29 +1910,45 @@
         if (modalChart) { try { modalChart.destroy(); } catch (e) {} modalChart = null; }
         modalChart = renderTradeTigerChart("dlgChart", modalStock, modalTf, {
           showLabels: modalShowLabels,
+          mode: modalMode,
+          showTested: modalShowTested,
           allTfs: modalAllTfs,
           ohlcBarId: "dlgChartOhlc",
+          keyStripId: "dlgKeyStrip",
         });
       }
 
       const IREDA_PROOF_TEXT = {
-        "0": "<strong>Step 1 · Yearly &amp; Half-Yearly Proof:</strong> IREDA only listed Nov 29, 2023. Both <code>2023-H2</code> (₹50→₹102.8) and <code>2024-H1</code> (₹103.4→₹190.4) were straight green ERCs with <strong>zero base candle</strong> — so NO Yearly or Half-Yearly Demand Zone exists. Overhead, <code>2024-H2</code>'s shooting star (₹200→₹310) left a massive Fresh <strong>RBD-H Supply Zone (₹200–₹310)</strong>.",
-        "1": "<strong>Step 2 · Quarterly Floor Proof:</strong> On Quarterly candles, <code>2024-Q1</code> formed a green base (<strong>L ₹100.20, Body Top ₹135.90</strong>) before <code>2024-Q2</code>'s +38% ERC launched IREDA to ₹310. That <strong>RBR-Q (₹100.20–₹135.90)</strong> absorbed Q1, Q3, and Q4 2026 selling (brief wick sweep to ₹98.78 on Oct 26) before snapping +35%.",
-        "2": "<strong>Step 3 · Weekly Reversal Proof (All 157 Weeks):</strong> Look at the green dot on <strong>2023-12-25</strong> — a textbook Ankur Agarwal <strong>Single Red Candle in Rally (O ₹103.85, L ₹95.55)</strong> followed by <code>2024-01-15</code>'s +22.2% Marubozu ERC. Untouched for nearly 3 years, IREDA hit <strong>₹98.78 on Oct 26, 2026</strong> dead-center inside it, exploding +35% and creating a fresh follow-up <strong>RBR-W (₹110.40–₹118.30)</strong>!",
-        "3": "<strong>Step 4 · Monthly Ceiling Proof:</strong> Why did IREDA stall at ₹133.60? On Monthly candles, <code>May–Jun 2026</code> formed a tight base before <code>Jul 2026</code>'s -7.1% red ERC — creating an active <strong>RBD-M Supply Wall (₹128.69–₹137.45)</strong> coinciding right with the falling <strong>Monthly 20 EMA (₹132.42)</strong>. Until a close &gt; <strong>₹142.85 (F1-M)</strong>, Ankur avoids chasing inside Monthly Supply.",
-        "4": "<strong>Step 5 · Daily Swing Plan Proof:</strong> On Daily candles, the <strong>Nov 16–18</strong> pause (<code>₹114.54–₹118.30</code>) launched <code>Nov 19</code>'s 118M-share +8.2% ERC — nested directly inside the Fresh Weekly <strong>RBR-W (₹110.40–₹118.30)</strong>! That gives Plan A's tight swing buy zone (<strong>₹114.5–₹118.3</strong>, stop &lt; <strong>₹110.40</strong>), with Plan B deeper at the <strong>Nov 3 1-Red Daily DZ (₹101.55–₹103.45)</strong>.",
+        "0": "<strong>Step 1 · Yearly &amp; Half-Yearly Proof (Matches Ankur's Video 100%):</strong> IREDA only listed Nov 29, 2023 (4 yearly candles). Neither Yearly nor Half-Yearly has a proper Buy Zone yet—which is why Ankur warns IREDA lacks mega-timeframe fuel to smash straight past Fresh Monthly Sell Walls (₹170–₹186.6 &amp; ₹202–₹234).",
+        "1": "<strong>Step 2 · Quarterly Floor Proof (Ankur's RB5-Q):</strong> On Quarterly candles, <code>2024-Q1</code> created IREDA's main big-picture Buy Floor (<strong>₹100.20–₹135.90</strong>). IREDA rotated inside this Quarterly floor throughout 2026 before bouncing +35% off ₹98.78.",
+        "2": "<strong>Step 3 · Weekly Reversal &amp; Clear Air (Ankur's IREDA Video ★):</strong> Look at the <strong>Dec 25, 2023 Single Red Candle</strong> inside the IPO rally—untouched for nearly 3 years, it caught IREDA dead-center on <strong>26 Oct 2026 (₹98.78)</strong>, printing Ankur's fresh Weekly Buy Zone <strong>RB7-W (₹110.40–₹118.30)</strong> with clear air overhead!",
+        "3": "<strong>Step 4 · The REAL Sell Wall / Target (Ankur's 'Tested = Garbage' Lesson ★):</strong> Why does Ankur target <strong>₹167–₹170+</strong>? Because every sell ledge between ₹130 and ₹160 was <em>already tested</em> during the downtrend ('garbage'!). The first truly <strong>FRESH</strong> institutional Sell Walls are <strong>RB4-W (₹167–₹175)</strong> + <strong>RB6-M (₹170.1–₹186.6)</strong>, followed by <strong>RB7-M (₹202.1–₹234.3)</strong>.",
+        "4": "<strong>Step 5 · Daily Pullback Entries (Ankur's 3 Circled Zones):</strong> On Daily candles, Ankur circles 3 tight buy areas: upper <strong>₹114.5–₹118.3</strong> (nested inside Weekly RB7-W, stop &lt; ₹110.4), mid <strong>₹110.4–₹113.5</strong>, and origin <strong>₹98.8–₹103.5</strong>—noting price could also climb straight toward ₹167–₹170 via new follow-up Weekly zones without pulling back!",
       };
+
+      function syncIredaModeUI() {
+        const adv = iredaMode === "advanced";
+        document.querySelectorAll(".ir-mode").forEach((b) => b.classList.toggle("active", b.dataset.mode === iredaMode));
+        document.getElementById("btnIrTested").style.display = adv ? "" : "none";
+        document.getElementById("btnIrZoneScope").style.display = adv ? "" : "none";
+        document.getElementById("btnIrTested").classList.toggle("active", iredaShowTested);
+        document.getElementById("btnIrZoneScope").classList.toggle("active", iredaAllTfs);
+      }
 
       function renderIredaInlineChart() {
         if (!DATA) return;
         const ireda = DATA.stocks.find((s) => s.symbol === "IREDA");
         if (!ireda) return;
+        syncIredaModeUI();
         if (iredaInlineChart) { try { iredaInlineChart.destroy(); } catch (e) {} iredaInlineChart = null; }
         iredaInlineChart = renderTradeTigerChart("iredaInlineChart", ireda, iredaInlineTf, {
           showLabels: true,
-          allTfs: iredaAllTfs,
+          mode: iredaMode,
+          showTested: iredaMode === "advanced" && iredaShowTested,
+          allTfs: iredaMode === "advanced" && iredaAllTfs,
           highlightKey: iredaHighlightKey,
           ohlcBarId: "iredaInlineOhlc",
+          keyStripId: "iredaKeyStrip",
         });
       }
 
@@ -1765,10 +2003,25 @@
           renderModalChart();
         });
       });
+      document.getElementById("btnDlgMode").addEventListener("click", (e) => {
+        modalMode = modalMode === "beginner" ? "advanced" : "beginner";
+        const adv = modalMode === "advanced";
+        e.target.textContent = adv ? "Advanced" : "Beginner";
+        e.target.classList.toggle("active", true);
+        document.getElementById("btnDlgTested").style.display = adv ? "" : "none";
+        document.getElementById("btnDlgZoneScope").style.display = adv ? "" : "none";
+        if (!adv) { modalShowTested = false; modalAllTfs = false; }
+        renderModalChart();
+      });
+      document.getElementById("btnDlgTested").addEventListener("click", (e) => {
+        modalShowTested = !modalShowTested;
+        e.target.classList.toggle("active", modalShowTested);
+        renderModalChart();
+      });
       document.getElementById("btnDlgZoneScope").addEventListener("click", (e) => {
         modalAllTfs = !modalAllTfs;
         e.target.classList.toggle("active", modalAllTfs);
-        e.target.textContent = modalAllTfs ? "All TFs" : `${modalTf} Only`;
+        e.target.textContent = modalAllTfs ? "All TFs" : "Clean TF";
         renderModalChart();
       });
       document.getElementById("btnDlgLabels").addEventListener("click", (e) => {
@@ -1778,6 +2031,20 @@
       });
 
       // Wire embedded IREDA 6-TF Candlestick Workbench controls
+      document.querySelectorAll(".ir-mode").forEach((b) => {
+        b.addEventListener("click", () => {
+          iredaMode = b.dataset.mode;
+          if (iredaMode === "beginner") {
+            iredaShowTested = false;
+            iredaAllTfs = false;
+          }
+          renderIredaInlineChart();
+        });
+      });
+      document.getElementById("btnIrTested").addEventListener("click", () => {
+        iredaShowTested = !iredaShowTested;
+        renderIredaInlineChart();
+      });
       document.querySelectorAll(".ir-tf").forEach((b) => {
         b.addEventListener("click", () => {
           iredaInlineTf = b.dataset.tf;
@@ -1787,10 +2054,8 @@
           renderIredaInlineChart();
         });
       });
-      document.getElementById("btnIrZoneScope").addEventListener("click", (e) => {
+      document.getElementById("btnIrZoneScope").addEventListener("click", () => {
         iredaAllTfs = !iredaAllTfs;
-        e.target.classList.toggle("active", iredaAllTfs);
-        e.target.textContent = iredaAllTfs ? "All TFs" : "This TF Only";
         renderIredaInlineChart();
       });
       document.getElementById("iredaProofSteps").addEventListener("click", (e) => {
@@ -1802,6 +2067,14 @@
         document.querySelectorAll("#iredaProofSteps .proof-btn").forEach((x) => x.classList.toggle("active", x === btn));
         document.getElementById("iredaProofCallout").innerHTML = IREDA_PROOF_TEXT[btn.dataset.step] || "";
         renderIredaInlineChart();
+      });
+      // Wire 3-Level Beginner -> Intermediate -> Advanced Learning Guide tabs
+      document.querySelectorAll(".guide-tab").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const target = btn.dataset.guide;
+          document.querySelectorAll(".guide-tab").forEach((x) => x.classList.toggle("active", x === btn));
+          document.querySelectorAll(".guide-panel").forEach((p) => { p.hidden = p.id !== `guide-${target}`; });
+        });
       });
       document.getElementById("btnJumpIredaProof").addEventListener("click", () => {
         activateTab(document.getElementById("tab-ireda"), false);

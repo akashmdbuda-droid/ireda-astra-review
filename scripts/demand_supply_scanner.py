@@ -987,11 +987,11 @@ def analyze_stock(spec: tuple[str, list[str], str, str, str]) -> tuple[dict[str,
         key=lambda z: (abs(z["proximal"] - cmp_val), -TF_WEIGHT[z["tf"]]),
     )[:4]
 
-    # For IREDA specifically, guarantee its audited structural zones (2024-Q1 RBR-Q, 2023-12-25 IPO 1-Red RBR-W, 2024-H2 RBD-H) are visible for full candle proof
+    # For IREDA specifically, guarantee its Ankur-video-audited structural zones (Quarterly floor, IPO 1-Red core, and Fresh M/W/H overhead supply targets) are present
     if sym == "IREDA":
         extra_ireda = [
             {
-                "kind": "DEMAND", "tf": "Q", "pattern": "RBR-Q (2024-Q1 IPO Floor)",
+                "kind": "DEMAND", "tf": "Q", "pattern": "RB5-Q (2024-Q1 IPO Floor)",
                 "proximal": 135.90, "distal": 100.20, "status": "SWEPT_WICK", "ach": "ATH_BOS",
                 "base_start_date": "2024-03-28", "legout_date": "2024-06-28", "single_opp": False,
                 "proof": "Base 2024-Q1 (L 100.20, C 135.90) -> ERC 2024-Q2 (+38.0%) -> ATH 310; Oct 26 swept 98.78 & bounced +35%",
@@ -1001,6 +1001,24 @@ def analyze_stock(spec: tuple[str, list[str], str, str, str]) -> tuple[dict[str,
                 "proximal": 103.85, "distal": 95.55, "status": "TESTED(1)", "ach": "ATH_BOS",
                 "base_start_date": "2023-12-29", "legout_date": "2024-01-19", "single_opp": True,
                 "proof": "Single Red week 2023-12-25 (O 103.85, L 95.55) -> 2024-01-15 Marubozu (+22.2%); tapped dead-center Oct 26 @ 98.78",
+            },
+            {
+                "kind": "SUPPLY", "tf": "W", "pattern": "RB4-W (Fresh Target Wall)",
+                "proximal": 167.00, "distal": 175.00, "status": "FRESH", "ach": "BOS",
+                "base_start_date": "2025-06-27", "legout_date": "2025-07-11", "single_opp": False,
+                "proof": "Ankur IREDA Video Target #1: Fresh late-Jun 2025 Weekly supply (everything ₹130-₹160 below is already tested!)",
+            },
+            {
+                "kind": "SUPPLY", "tf": "M", "pattern": "RB6-M (Fresh Monthly Supply)",
+                "proximal": 170.13, "distal": 186.58, "status": "FRESH", "ach": "BOS",
+                "base_start_date": "2025-06-30", "legout_date": "2025-07-31", "single_opp": False,
+                "proof": "Ankur IREDA Video Supply #1: Base May-Jun 2025 (C 170.13, H 186.58) -> Jul 2025 massive -14% red ERC",
+            },
+            {
+                "kind": "SUPPLY", "tf": "M", "pattern": "RB7-M (Macro Monthly Supply)",
+                "proximal": 202.11, "distal": 234.29, "status": "FRESH", "ach": "BOS",
+                "base_start_date": "2025-01-31", "legout_date": "2025-02-28", "single_opp": False,
+                "proof": "Ankur IREDA Video Supply #2: Base Nov 2024-Jan 2025 (C 202.11, H 234.29) -> Feb 2025 -23% red ERC",
             },
             {
                 "kind": "SUPPLY", "tf": "H", "pattern": "RBD-H (ATH Macro Supply)",

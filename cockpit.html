@@ -138,10 +138,28 @@
     /* Highcharts Containers & Pills */
     .drawer { display: none; }
     .drawer.open { display: block; }
+    .chart-shell {
+      width: 100%; border: 1px solid var(--border); border-radius: 10px;
+      overflow: hidden; background: var(--card-2); margin-top: 8px;
+    }
+    .chart-ohlc-bar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 6px 12px; padding: 7px 12px; border-bottom: 1px solid var(--border);
+      background: var(--card); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11.5px; line-height: 1.4; min-height: 32px;
+    }
+    .ohlc-items { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+    .ohlc-cursor-pill {
+      display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 5px;
+      font-weight: 800; background: rgba(56,189,248,0.14); color: var(--accent);
+      border: 1px solid rgba(56,189,248,0.42); white-space: nowrap;
+    }
     .hc-box {
       width: 100%; border: 1px solid var(--border); border-radius: 10px;
       overflow: hidden; background: var(--card-2); margin-top: 8px;
     }
+    .chart-shell .hc-box { border: none; border-radius: 0; margin-top: 0; }
+    .chart-shell .highcharts-container { cursor: crosshair; }
     .master-controls {
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
       margin-bottom: 8px;
@@ -277,7 +295,10 @@
       </div>
       <div id="drawerPills" class="pill-row" style="margin-top:8px;"></div>
       <div id="drawerHint" class="mono muted" style="font-size:11px;margin-top:6px;">Drag on chart or use bottom navigator to zoom · Click legend items to toggle EMAs/Trendlines</div>
-      <div id="drawerChart" class="hc-box" style="height:490px;"></div>
+      <div class="chart-shell">
+        <div id="drawerOhlc" class="chart-ohlc-bar" aria-live="polite">Loading candle data…</div>
+        <div id="drawerChart" class="hc-box" style="height:490px;"></div>
+      </div>
     </section>
 
     <!-- 3. IREDA STRUCTURE & BROWSER-LOCAL POSITION CALCULATOR -->
@@ -1077,7 +1098,52 @@
         }
 
         const th = getThemeColors();
+        const xhairCol = document.documentElement.getAttribute("data-theme") === "light"
+          ? "rgba(71, 85, 105, 0.65)" : "rgba(148, 163, 184, 0.72)";
+        const pillBg = document.documentElement.getAttribute("data-theme") === "light" ? "#0f172a" : "#334155";
+        const pillFg = "#ffffff";
         const tsArr = bars.map((b) => dateToMs(b[0]));
+        const barObjs = bars.map((b, i) => ({
+          ts: tsArr[i], date: b[0], o: b[1], h: b[2], l: b[3], c: b[4],
+          e20: b[5], e50: b[6], e200: b[7], rsi: b[8],
+          prevClose: i > 0 ? bars[i - 1][4] : b[1],
+        }));
+        const barByTs = new Map(barObjs.map((b) => [b.ts, b]));
+        const latestBar = barObjs[barObjs.length - 1];
+        let hoveredBar = latestBar;
+        let cursorPriceVal = null;
+        const drawerOhlcEl = document.getElementById("drawerOhlc");
+        const fmtPx = (v) => (v === null || v === undefined || !Number.isFinite(v))
+          ? "—"
+          : (ch.unit === "%" ? `${v.toFixed(ch.dec)}%` : `${ch.unit}${v.toFixed(ch.dec)}`);
+        const fmtDateShort = (iso) => {
+          const dt = new Date(iso + "T00:00:00Z");
+          return dt.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" });
+        };
+        const renderDrawerOhlc = (bar, curPx) => {
+          if (!drawerOhlcEl || !bar) return;
+          const up = bar.c >= bar.o;
+          const cCol = up ? "var(--green)" : "var(--red)";
+          const ref = bar.prevClose || bar.o || 1;
+          const chgPct = ((bar.c - ref) / ref) * 100;
+          const curHtml = curPx !== null && Number.isFinite(curPx)
+            ? `<span class="ohlc-cursor-pill">Cursor ${fmtPx(curPx)}</span>`
+            : `<span class="muted" style="font-size:11px;">Move cursor on chart for price crosshair</span>`;
+          drawerOhlcEl.innerHTML =
+            `<div class="ohlc-items">` +
+              `<strong>${ch.name} (${ui.tf === "1d" ? "Daily" : "Weekly"})</strong>` +
+              `<span class="muted">${fmtDateShort(bar.date)}</span>` +
+              `<span>O <strong>${fmtPx(bar.o)}</strong></span>` +
+              `<span>H <strong style="color:var(--green);">${fmtPx(bar.h)}</strong></span>` +
+              `<span>L <strong style="color:var(--red);">${fmtPx(bar.l)}</strong></span>` +
+              `<span>C <strong style="color:${cCol};">${fmtPx(bar.c)} (${chgPct >= 0 ? "+" : ""}${chgPct.toFixed(1)}%)</strong></span>` +
+              (bar.e20 != null ? `<span>EMA20 <strong style="color:#38bdf8;">${fmtPx(bar.e20)}</strong></span>` : "") +
+              (bar.e50 != null ? `<span>EMA50 <strong style="color:#f59e0b;">${fmtPx(bar.e50)}</strong></span>` : "") +
+              (ui.tf === "1d" && bar.e200 != null ? `<span>EMA200 <strong style="color:#a855f7;">${fmtPx(bar.e200)}</strong></span>` : "") +
+              (bar.rsi != null ? `<span>RSI <strong style="color:#a855f7;">${Number(bar.rsi).toFixed(1)}</strong></span>` : "") +
+            `</div>` + curHtml;
+        };
+        renderDrawerOhlc(latestBar, null);
         const ohlc = bars.map((b, i) => [tsArr[i], b[1], b[2], b[3], b[4]]);
         const e20 = bars.map((b, i) => [tsArr[i], b[5]]);
         const e50 = bars.map((b, i) => [tsArr[i], b[6]]);
@@ -1233,9 +1299,16 @@
             backgroundColor: th.bg,
             plotBackgroundColor: th.plotBg,
             height: 490,
-            spacing: [10, 14, 10, 10],
+            marginRight: 78,
+            spacing: [8, 12, 10, 10],
             zooming: { type: "x" },
             events: {
+              destroy: function () {
+                if (this._xhairCleanup) {
+                  try { this._xhairCleanup(); } catch (e) {}
+                  this._xhairCleanup = null;
+                }
+              },
               click: function (e) {
                 if (!ui.drawMode || !e.xAxis || !e.yAxis) return;
                 const clickTs = e.xAxis[0].value;
@@ -1311,7 +1384,7 @@
             gridLineWidth: 1,
             gridLineColor: th.grid,
             labels: { style: { color: th.muted, fontSize: "10.5px", fontFamily: "ui-monospace, monospace" } },
-            crosshair: { color: th.accent, width: 1.2, dashStyle: "ShortDash" },
+            crosshair: false,
           },
           yAxis: [
             yAxis0,
@@ -1351,20 +1424,116 @@
             trackBackgroundColor: th.bg,
             trackBorderColor: th.border,
           },
-          tooltip: {
-            shared: true,
-            split: false,
-            backgroundColor: th.tooltipBg,
-            borderColor: th.border,
-            borderRadius: 8,
-            style: { color: th.fg, fontSize: "11.5px", fontFamily: "ui-monospace, monospace" },
-            valueDecimals: ch.dec,
-          },
+          tooltip: { enabled: false },
           plotOptions: {
             series: { animation: false, dataGrouping: { enabled: false }, marker: { enabled: false } },
           },
           series,
         });
+
+        // Attach synchronized TradingView-style horizontal + vertical SVG crosshairs, right-axis price pill, and bottom date pill
+        if (drawerChartInst && drawerChartInst.container && drawerChartInst.renderer) {
+          const chart = drawerChartInst;
+          const ren = chart.renderer;
+          const xhGroup = ren.g("tv-crosshair").attr({ zIndex: 9 }).css({ pointerEvents: "none" }).add();
+          const hLine = ren.path(["M", 0, 0, "L", 0, 0])
+            .attr({ stroke: xhairCol, "stroke-width": 1.1, "stroke-dasharray": "4,3" })
+            .hide().add(xhGroup);
+          const vLine = ren.path(["M", 0, 0, "L", 0, 0])
+            .attr({ stroke: xhairCol, "stroke-width": 1.1, "stroke-dasharray": "4,3" })
+            .hide().add(xhGroup);
+          const yPillBg = ren.rect(0, 0, 62, 20, 4).attr({ fill: th.accent }).hide().add(xhGroup);
+          const yPillTxt = ren.text("", 0, 0)
+            .css({ color: th.btnSelectTxt, fontSize: "10.5px", fontWeight: "800", fontFamily: "ui-monospace, monospace" })
+            .hide().add(xhGroup);
+          const xPillBg = ren.rect(0, 0, 76, 19, 4).attr({ fill: pillBg }).hide().add(xhGroup);
+          const xPillTxt = ren.text("", 0, 0)
+            .css({ color: pillFg, fontSize: "10px", fontWeight: "700", fontFamily: "ui-monospace, monospace" })
+            .hide().add(xhGroup);
+
+          const hideCrosshair = () => {
+            hLine.hide(); vLine.hide(); yPillBg.hide(); yPillTxt.hide(); xPillBg.hide(); xPillTxt.hide();
+            cursorPriceVal = null;
+          };
+          const onMove = (ev) => {
+            const xAx = chart.xAxis && chart.xAxis[0];
+            const yAx0 = chart.yAxis && chart.yAxis[0];
+            const yAx1 = chart.yAxis && chart.yAxis[1];
+            if (!xAx || !yAx0) return;
+            const rect = chart.container.getBoundingClientRect();
+            const cx = ev.clientX - rect.left;
+            const cy = ev.clientY - rect.top;
+            const pLeft = chart.plotLeft;
+            const pRight = chart.plotLeft + chart.plotWidth;
+            const inPrice = cy >= yAx0.top && cy <= yAx0.top + yAx0.height;
+            const inRsi = yAx1 && cy >= yAx1.top && cy <= yAx1.top + yAx1.height;
+            if (cx < pLeft || cx > pRight || (!inPrice && !inRsi)) {
+              hideCrosshair();
+              renderDrawerOhlc(hoveredBar || latestBar, null);
+              return;
+            }
+            const activeYAx = inPrice ? yAx0 : yAx1;
+            const val = activeYAx.toValue(cy, false);
+            if (!Number.isFinite(val)) return;
+            cursorPriceVal = inPrice ? val : null;
+
+            const yPx = Math.round(cy) + 0.5;
+            hLine.attr({ d: ["M", pLeft, yPx, "L", pRight, yPx] }).show();
+            const pStr = inPrice ? fmtPx(val) : `RSI ${val.toFixed(1)}`;
+            yPillTxt.attr({ text: pStr }).show();
+            const tb = yPillTxt.getBBox();
+            const pillW = Math.max(58, Math.ceil(tb.width) + 12);
+            const pillH = 20;
+            const pillY = Math.max(activeYAx.top, Math.min(activeYAx.top + activeYAx.height - pillH, Math.round(cy - pillH / 2)));
+            const pillX = pRight + 2;
+            yPillBg.attr({ x: pillX, y: pillY, width: pillW, height: pillH }).show();
+            yPillTxt.attr({ x: Math.round(pillX + (pillW - tb.width) / 2), y: pillY + 14 }).show();
+
+            let bar = null;
+            let snapX = null;
+            const s0 = chart.series && chart.series[0];
+            if (s0 && s0.points && s0.points.length) {
+              let bestPt = null, bestDist = Infinity;
+              for (const pt of s0.points) {
+                if (pt.plotX === undefined || pt.isNull) continue;
+                const px = pLeft + pt.plotX;
+                if (px < pLeft - 2 || px > pRight + 2) continue;
+                const d = Math.abs(px - cx);
+                if (d < bestDist) { bestDist = d; bestPt = pt; snapX = px; }
+              }
+              if (bestPt) bar = barByTs.get(bestPt.x);
+            }
+            const axisBottom = yAx1 ? yAx1.top + yAx1.height : yAx0.top + yAx0.height;
+            if (bar && Number.isFinite(snapX)) {
+              hoveredBar = bar;
+              const xPx = Math.round(Math.max(pLeft, Math.min(pRight, snapX))) + 0.5;
+              vLine.attr({ d: ["M", xPx, yAx0.top, "L", xPx, axisBottom] }).show();
+              const dStr = fmtDateShort(bar.date);
+              xPillTxt.attr({ text: dStr }).show();
+              const db = xPillTxt.getBBox();
+              const dw = Math.max(56, Math.ceil(db.width) + 12);
+              const dh = 19;
+              const dx = Math.max(pLeft, Math.min(pRight - dw, Math.round(xPx - dw / 2)));
+              const dy = Math.round(axisBottom + 2);
+              xPillBg.attr({ x: dx, y: dy, width: dw, height: dh }).show();
+              xPillTxt.attr({ x: Math.round(dx + (dw - db.width) / 2), y: dy + 13 }).show();
+            } else {
+              vLine.hide(); xPillBg.hide(); xPillTxt.hide();
+            }
+            renderDrawerOhlc(hoveredBar || latestBar, cursorPriceVal);
+          };
+          const onLeave = () => {
+            hideCrosshair();
+            hoveredBar = latestBar;
+            renderDrawerOhlc(latestBar, null);
+          };
+          chart.container.addEventListener("pointermove", onMove);
+          chart.container.addEventListener("pointerleave", onLeave);
+          chart._xhairCleanup = () => {
+            chart.container.removeEventListener("pointermove", onMove);
+            chart.container.removeEventListener("pointerleave", onLeave);
+          };
+        }
       }
 
       function renderAll() {

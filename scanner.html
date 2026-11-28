@@ -379,6 +379,46 @@
     .dlg-body > * {
       flex: 0 0 auto;
     }
+    .chart-shell {
+      width: 100%;
+      flex: 0 0 auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      background: var(--card-2);
+    }
+    .chart-ohlc-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px 12px;
+      padding: 7px 12px;
+      border-bottom: 1px solid var(--border);
+      background: var(--card);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11.5px;
+      line-height: 1.4;
+      min-height: 32px;
+    }
+    .ohlc-items {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 10px;
+    }
+    .ohlc-cursor-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 1px 8px;
+      border-radius: 5px;
+      font-weight: 800;
+      background: color-mix(in srgb, var(--accent) 14%, transparent);
+      color: var(--accent);
+      border: 1px solid color-mix(in srgb, var(--accent) 42%, transparent);
+      white-space: nowrap;
+    }
     .hc-box {
       width: 100%;
       height: 450px;
@@ -388,6 +428,13 @@
       border-radius: 10px;
       overflow: hidden;
       background: var(--card-2);
+    }
+    .chart-shell .hc-box {
+      border: none;
+      border-radius: 0;
+    }
+    .chart-shell .highcharts-container {
+      cursor: crosshair;
     }
     @media (max-width: 640px) {
       .hc-box { height: 350px; min-height: 350px; }
@@ -585,7 +632,10 @@
                 <strong>Step 3 · Weekly Proof (All 157 Weeks):</strong> On <strong>26 Oct 2026</strong>, IREDA fell to <strong>₹98.78</strong> — landing dead-center inside its 3-year-old untouched <strong>IPO 1-Red Weekly Demand Zone (2023-12-25: ₹95.55–₹103.85)</strong>, launching a +35% rally and printing a fresh follow-up <strong>RBR-W (₹110.40–₹118.30)</strong>.
               </div>
 
-              <div id="iredaInlineChart" class="hc-box"></div>
+              <div class="chart-shell">
+                <div id="iredaInlineOhlc" class="chart-ohlc-bar" aria-live="polite">Loading candle data…</div>
+                <div id="iredaInlineChart" class="hc-box"></div>
+              </div>
 
               <!-- 5 Clickable Candle-by-Candle Proof Steps -->
               <div class="proof-steps" id="iredaProofSteps" role="group" aria-label="IREDA Demand and Supply candle proof walkthrough">
@@ -766,7 +816,10 @@
     </div>
     <div class="dlg-body">
       <div id="dlgActionNote" class="subcard" style="display:block;padding:10px 13px;font-size:12.5px;line-height:1.5;font-weight:600;">—</div>
-      <div id="dlgChart" class="hc-box"></div>
+      <div class="chart-shell">
+        <div id="dlgChartOhlc" class="chart-ohlc-bar" aria-live="polite">Loading candle data…</div>
+        <div id="dlgChart" class="hc-box"></div>
+      </div>
       <div id="dlgTicket" class="ticket-grid"></div>
       <div class="sizer-row">
         <div class="pill-row">
@@ -988,8 +1041,18 @@
       function getChartColors() {
         const dark = getRenderedScheme() === "dark";
         return dark
-          ? { bg: "#0b1220", plotBg: "#0f172a", grid: "#1e293b", border: "#334155", fg: "#f8fafc", muted: "#94a3b8", accent: "#38bdf8", tooltipBg: "#020617" }
-          : { bg: "#ffffff", plotBg: "#ffffff", grid: "#e2e8f0", border: "#cbd5e1", fg: "#0f172a", muted: "#475569", accent: "#0284c7", tooltipBg: "#ffffff" };
+          ? {
+              bg: "#0b1220", plotBg: "#0f172a", grid: "#1e293b", border: "#334155",
+              fg: "#f8fafc", muted: "#94a3b8", accent: "#38bdf8", accentInk: "#020617",
+              tooltipBg: "#020617", crosshair: "rgba(148, 163, 184, 0.72)",
+              pillBg: "#334155", pillFg: "#f8fafc",
+            }
+          : {
+              bg: "#ffffff", plotBg: "#ffffff", grid: "#e2e8f0", border: "#cbd5e1",
+              fg: "#0f172a", muted: "#475569", accent: "#0284c7", accentInk: "#ffffff",
+              tooltipBg: "#ffffff", crosshair: "rgba(71, 85, 105, 0.65)",
+              pillBg: "#0f172a", pillFg: "#ffffff",
+            };
       }
 
       function applyFilters() {
@@ -1257,7 +1320,7 @@
       document.getElementById("szRiskPct").addEventListener("input", updateSizer);
 
       // Shared TradeTiger-style Candlestick + Anchored Demand/Supply Rectangle Chart Engine
-      // Draws each zone starting strictly at its origin Base Candle (●) and extending right to CMP!
+      // Includes TradingView-style horizontal/vertical crosshairs, right-axis price pill, and fixed top OHLC header (no obstructive floating tooltip!)
       function renderTradeTigerChart(containerId, stock, tf, opts = {}) {
         if (!stock || typeof Highcharts === "undefined") return null;
         const bars = (stock.charts && stock.charts[tf]) || [];
@@ -1266,12 +1329,62 @@
         const showLabels = opts.showLabels !== false;
         const allTfs = opts.allTfs !== false;
         const highlightKey = opts.highlightKey || "";
+        const ohlcBarEl = opts.ohlcBarId ? document.getElementById(opts.ohlcBarId) : null;
         const chartHeight = window.innerWidth <= 640 ? 350 : 450;
 
         const th = getChartColors();
-        const ohlc = bars.map((b) => [Date.parse(b[0] + "T00:00:00Z"), b[1], b[2], b[3], b[4]]);
-        const e20 = bars.map((b) => [Date.parse(b[0] + "T00:00:00Z"), b[5]]);
-        const e50 = bars.map((b) => [Date.parse(b[0] + "T00:00:00Z"), b[6]]);
+        const tfNames = { Y: "Yearly", H: "Half-Yearly", Q: "Quarterly", M: "Monthly", W: "Weekly", D: "Daily" };
+        const barObjs = bars.map((b, i) => {
+          const ts = Date.parse(b[0] + "T00:00:00Z");
+          const prevClose = i > 0 ? bars[i - 1][4] : b[1];
+          return { ts, date: b[0], o: b[1], h: b[2], l: b[3], c: b[4], e20: b[5], e50: b[6], prevClose };
+        });
+        const barByTs = new Map(barObjs.map((b) => [b.ts, b]));
+        const latestBar = barObjs[barObjs.length - 1];
+        let hoveredBar = latestBar;
+        let cursorPriceVal = null;
+
+        const fmtBarDate = (iso) => {
+          const dt = new Date(iso + "T00:00:00Z");
+          if (tf === "Y") return String(dt.getUTCFullYear());
+          if (tf === "H") return `${dt.getUTCFullYear()}-${dt.getUTCMonth() < 6 ? "H1" : "H2"}`;
+          if (tf === "Q") return `${dt.getUTCFullYear()}-Q${Math.floor(dt.getUTCMonth() / 3) + 1}`;
+          if (tf === "M") return dt.toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
+          return dt.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" });
+        };
+
+        const renderOhlcBar = (bar, curPx) => {
+          if (!ohlcBarEl || !bar) return;
+          const up = bar.c >= bar.o;
+          const cCol = up ? "var(--green)" : "var(--red)";
+          const baseRef = bar.prevClose || bar.o || 1;
+          const chgPct = ((bar.c - baseRef) / baseRef) * 100;
+          const rng = Math.max(bar.h - bar.l, 0.0001);
+          const bodyPct = Math.round((Math.abs(bar.c - bar.o) / rng) * 100);
+          const emaHtml =
+            (bar.e20 !== null && bar.e20 !== undefined ? `<span>EMA20 <strong style="color:#38bdf8;">₹${fmtNum(bar.e20)}</strong></span>` : "") +
+            (bar.e50 !== null && bar.e50 !== undefined ? `<span>EMA50 <strong style="color:#d946ef;">₹${fmtNum(bar.e50)}</strong></span>` : "");
+          const curHtml = curPx !== null && Number.isFinite(curPx)
+            ? `<span class="ohlc-cursor-pill">Cursor ₹${fmtNum(curPx)}</span>`
+            : `<span class="muted" style="font-size:11px;">Move cursor on chart for price crosshair</span>`;
+          ohlcBarEl.innerHTML =
+            `<div class="ohlc-items">` +
+              `<strong>${stock.symbol} · ${tfNames[tf] || tf}</strong>` +
+              `<span class="muted">${fmtBarDate(bar.date)}</span>` +
+              `<span>O <strong>₹${fmtNum(bar.o)}</strong></span>` +
+              `<span>H <strong style="color:var(--green);">₹${fmtNum(bar.h)}</strong></span>` +
+              `<span>L <strong style="color:var(--red);">₹${fmtNum(bar.l)}</strong></span>` +
+              `<span>C <strong style="color:${cCol};">₹${fmtNum(bar.c)} (${chgPct >= 0 ? "+" : ""}${chgPct.toFixed(1)}%)</strong></span>` +
+              `<span class="muted">Body <strong style="color:var(--fg);">${bodyPct}%</strong></span>` +
+              emaHtml +
+            `</div>` +
+            curHtml;
+        };
+        renderOhlcBar(latestBar, null);
+
+        const ohlc = barObjs.map((b) => [b.ts, b.o, b.h, b.l, b.c]);
+        const e20 = barObjs.map((b) => [b.ts, b.e20]);
+        const e50 = barObjs.map((b) => [b.ts, b.e50]);
 
         const tfRank = { Y: 6, H: 5, Q: 4, M: 3, W: 2, D: 1 };
         const curRank = tfRank[tf] || 2;
@@ -1300,14 +1413,13 @@
           });
         }
 
-        const tfNames = { Y: "Yearly", H: "Half-Yearly", Q: "Quarterly", M: "Monthly", W: "Weekly", D: "Daily" };
-
-        return Highcharts.stockChart(containerId, {
+        const chart = Highcharts.stockChart(containerId, {
           chart: {
             backgroundColor: th.bg,
             plotBackgroundColor: th.plotBg,
             height: chartHeight,
-            spacing: [10, 12, 10, 10],
+            marginRight: 78,
+            spacing: [8, 12, 10, 10],
             events: {
               render: function () {
                 // Clean previous TradeTiger SVG overlays
@@ -1409,6 +1521,12 @@
                   }
                 }
               },
+              destroy: function () {
+                if (this._xhairCleanup) {
+                  try { this._xhairCleanup(); } catch (e) {}
+                  this._xhairCleanup = null;
+                }
+              },
             },
           },
           rangeSelector: { enabled: false },
@@ -1418,7 +1536,12 @@
             lineColor: th.border,
             gridLineWidth: 1,
             gridLineColor: th.grid,
-            labels: { style: { color: th.muted, fontSize: "10.5px", fontFamily: "ui-monospace, monospace" } },
+            ...(tf === "Y" && barObjs.length <= 12 ? { tickPositions: barObjs.map((b) => b.ts) } : {}),
+            labels: {
+              style: { color: th.muted, fontSize: "10.5px", fontFamily: "ui-monospace, monospace" },
+              ...(tf === "Y" ? { formatter: function () { return String(new Date(this.value).getUTCFullYear()); } } : {}),
+            },
+            crosshair: false,
           },
           yAxis: {
             opposite: true,
@@ -1430,13 +1553,7 @@
           legend: { enabled: true, itemStyle: { color: th.fg, fontSize: "11px" } },
           navigator: { enabled: bars.length > 18, height: 26 },
           scrollbar: { enabled: bars.length > 18 },
-          tooltip: {
-            shared: true,
-            backgroundColor: th.tooltipBg,
-            borderColor: th.border,
-            style: { color: th.fg, fontSize: "11.5px", fontFamily: "ui-monospace, monospace" },
-            valueDecimals: 2,
-          },
+          tooltip: { enabled: false },
           plotOptions: {
             series: { animation: false, dataGrouping: { enabled: false } },
             candlestick: { maxPointWidth: 36 },
@@ -1447,6 +1564,124 @@
             ...(e50.some((p) => p[1] !== null) ? [{ name: "EMA 50", type: "line", data: e50, color: "#d946ef", lineWidth: 1.3, marker: { enabled: false }, zIndex: 5 }] : []),
           ],
         });
+
+        // Attach synchronized TradingView-style horizontal + vertical SVG crosshairs, right-axis price pill, and bottom date pill
+        if (chart && chart.container && chart.renderer) {
+          const ren = chart.renderer;
+          const xhGroup = ren.g("tv-crosshair").attr({ zIndex: 9 }).css({ pointerEvents: "none" }).add();
+          const hLine = ren.path(["M", 0, 0, "L", 0, 0])
+            .attr({ stroke: th.crosshair, "stroke-width": 1.1, "stroke-dasharray": "4,3" })
+            .hide().add(xhGroup);
+          const vLine = ren.path(["M", 0, 0, "L", 0, 0])
+            .attr({ stroke: th.crosshair, "stroke-width": 1.1, "stroke-dasharray": "4,3" })
+            .hide().add(xhGroup);
+          const yPillBg = ren.rect(0, 0, 62, 20, 4).attr({ fill: th.accent }).hide().add(xhGroup);
+          const yPillTxt = ren.text("", 0, 0)
+            .css({ color: th.accentInk, fontSize: "10.5px", fontWeight: "800", fontFamily: "ui-monospace, monospace" })
+            .hide().add(xhGroup);
+          const xPillBg = ren.rect(0, 0, 74, 19, 4).attr({ fill: th.pillBg }).hide().add(xhGroup);
+          const xPillTxt = ren.text("", 0, 0)
+            .css({ color: th.pillFg, fontSize: "10px", fontWeight: "700", fontFamily: "ui-monospace, monospace" })
+            .hide().add(xhGroup);
+
+          const hideCrosshair = () => {
+            hLine.hide();
+            vLine.hide();
+            yPillBg.hide();
+            yPillTxt.hide();
+            xPillBg.hide();
+            xPillTxt.hide();
+            cursorPriceVal = null;
+          };
+
+          const onMove = (ev) => {
+            const xAx = chart.xAxis && chart.xAxis[0];
+            const yAx = chart.yAxis && chart.yAxis[0];
+            if (!xAx || !yAx) return;
+            const rect = chart.container.getBoundingClientRect();
+            const cx = ev.clientX - rect.left;
+            const cy = ev.clientY - rect.top;
+            const pLeft = chart.plotLeft;
+            const pRight = chart.plotLeft + chart.plotWidth;
+            const yTop = yAx.top;
+            const yBot = yAx.top + yAx.height;
+
+            if (cx < pLeft || cx > pRight || cy < yTop || cy > yBot) {
+              hideCrosshair();
+              renderOhlcBar(hoveredBar || latestBar, null);
+              return;
+            }
+
+            const price = yAx.toValue(cy, false);
+            if (!Number.isFinite(price)) return;
+            cursorPriceVal = price;
+
+            // 1. Crisp horizontal dashed price line across the entire plot width
+            const yPx = Math.round(cy) + 0.5;
+            hLine.attr({ d: ["M", pLeft, yPx, "L", pRight, yPx] }).show();
+
+            // 2. Right Y-axis price pill
+            const pStr = `₹${price.toFixed(2)}`;
+            yPillTxt.attr({ text: pStr }).show();
+            const tb = yPillTxt.getBBox();
+            const pillW = Math.max(58, Math.ceil(tb.width) + 12);
+            const pillH = 20;
+            const pillY = Math.max(yTop, Math.min(yBot - pillH, Math.round(cy - pillH / 2)));
+            const pillX = pRight + 2;
+            yPillBg.attr({ x: pillX, y: pillY, width: pillW, height: pillH }).show();
+            yPillTxt.attr({ x: Math.round(pillX + (pillW - tb.width) / 2), y: pillY + 14 }).show();
+
+            // 3. Always find the exact nearest visible candle directly from cursor X (zero stickiness on sparse charts!)
+            let bar = null;
+            let snapX = null;
+            const s0 = chart.series && chart.series[0];
+            if (s0 && s0.points && s0.points.length) {
+              let bestPt = null, bestDist = Infinity;
+              for (const pt of s0.points) {
+                if (pt.plotX === undefined || pt.isNull) continue;
+                const px = pLeft + pt.plotX;
+                if (px < pLeft - 2 || px > pRight + 2) continue;
+                const d = Math.abs(px - cx);
+                if (d < bestDist) { bestDist = d; bestPt = pt; snapX = px; }
+              }
+              if (bestPt) bar = barByTs.get(bestPt.x);
+            }
+            if (bar && Number.isFinite(snapX)) {
+              hoveredBar = bar;
+              const xPx = Math.round(Math.max(pLeft, Math.min(pRight, snapX))) + 0.5;
+              vLine.attr({ d: ["M", xPx, yTop, "L", xPx, yBot] }).show();
+              const dStr = fmtBarDate(bar.date);
+              xPillTxt.attr({ text: dStr }).show();
+              const db = xPillTxt.getBBox();
+              const dw = Math.max(54, Math.ceil(db.width) + 12);
+              const dh = 19;
+              const dx = Math.max(pLeft, Math.min(pRight - dw, Math.round(xPx - dw / 2)));
+              const dy = Math.round(yBot + 2);
+              xPillBg.attr({ x: dx, y: dy, width: dw, height: dh }).show();
+              xPillTxt.attr({ x: Math.round(dx + (dw - db.width) / 2), y: dy + 13 }).show();
+            } else {
+              vLine.hide();
+              xPillBg.hide();
+              xPillTxt.hide();
+            }
+            renderOhlcBar(hoveredBar || latestBar, cursorPriceVal);
+          };
+
+          const onLeave = () => {
+            hideCrosshair();
+            hoveredBar = latestBar;
+            renderOhlcBar(latestBar, null);
+          };
+
+          chart.container.addEventListener("pointermove", onMove);
+          chart.container.addEventListener("pointerleave", onLeave);
+          chart._xhairCleanup = () => {
+            chart.container.removeEventListener("pointermove", onMove);
+            chart.container.removeEventListener("pointerleave", onLeave);
+          };
+        }
+
+        return chart;
       }
 
       function renderModalChart() {
@@ -1454,6 +1689,7 @@
         modalChart = renderTradeTigerChart("dlgChart", modalStock, modalTf, {
           showLabels: modalShowLabels,
           allTfs: modalAllTfs,
+          ohlcBarId: "dlgChartOhlc",
         });
       }
 
@@ -1474,6 +1710,7 @@
           showLabels: true,
           allTfs: iredaAllTfs,
           highlightKey: iredaHighlightKey,
+          ohlcBarId: "iredaInlineOhlc",
         });
       }
 

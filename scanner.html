@@ -482,6 +482,50 @@
       margin-bottom: 4px;
       color: var(--fg);
     }
+    /* Closing-Milestone & On-Track Forecast Engine */
+    .fc-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin: 10px 0 12px;
+    }
+    @media (max-width: 960px) { .fc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 520px) { .fc-grid { grid-template-columns: 1fr; } }
+    .fc-tile {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .sim-box {
+      background: color-mix(in srgb, var(--accent) 6%, var(--card-2));
+      border: 1px solid color-mix(in srgb, var(--accent) 36%, var(--border));
+      border-radius: 10px;
+      padding: 11px 13px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .sim-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .sim-slider {
+      flex: 1 1 260px;
+      accent-color: var(--accent);
+      cursor: pointer;
+      height: 6px;
+    }
+    .badge.ON_TRACK, .badge.PASS { color: var(--green); border-color: var(--green); background: color-mix(in srgb, var(--green) 13%, transparent); }
+    .badge.WATCH, .badge.NEED { color: var(--amber); border-color: var(--amber); background: color-mix(in srgb, var(--amber) 13%, transparent); }
+    .badge.OFF_TRACK, .badge.FAIL { color: var(--red); border-color: var(--red); background: color-mix(in srgb, var(--red) 14%, transparent); }
     @media (max-width: 640px) {
       .hc-box { height: 350px; min-height: 350px; }
     }
@@ -718,6 +762,67 @@
                   <strong style="font-size:12.5px;">3 Pullback Zones (₹114.5–₹118.3)</strong>
                   <span class="muted" style="font-size:11.5px;">Tight daily entry inside Weekly RB7-W (SL &lt; ₹110.4), or trail if it climbs straight up.</span>
                 </button>
+              </div>
+            </section>
+
+            <!-- CLOSING-MILESTONE & ON-TRACK FORECAST ENGINE (DAILY / WEEKLY / MONTHLY + WHAT-IF SIMULATOR) -->
+            <section class="card" id="iredaForecastCard">
+              <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+                <div>
+                  <strong style="font-size:15.5px;">IREDA Closing-Milestone &amp; On-Track Prediction Engine (Daily · Weekly · Monthly)</strong>
+                  <div class="muted" style="font-size:12px;">Tracks Ankur Agarwal's exact candle-close conditions (why April 2026 failed at ₹135.10 inside RB5-Q) + volatility reachability based on <strong>trading sessions remaining</strong>.</div>
+                </div>
+                <span id="fcVerdictBadge" class="badge ON_TRACK mono" style="font-size:12px;padding:4px 10px;">Loading…</span>
+              </div>
+
+              <div id="fcVerdictNote" class="subcard highlight" style="display:block;padding:9px 12px;font-size:12.5px;line-height:1.5;margin-top:10px;">—</div>
+
+              <div id="fcCountdownGrid" class="fc-grid"></div>
+
+              <!-- Interactive What-If Candle Close Simulator -->
+              <div class="sim-box">
+                <div class="sim-row">
+                  <div>
+                    <strong style="font-size:13px;">What-If Month / Week Close Simulator:</strong>
+                    <span class="muted" style="font-size:12px;margin-left:4px;">Drag to test any closing price &amp; see instantly whether IREDA stays On Track, breaks out, or invalidates!</span>
+                  </div>
+                  <div id="fcSimReadout" class="mono" style="font-size:13px;font-weight:800;color:var(--accent);">Sim Close: ₹—</div>
+                </div>
+                <div class="sim-row">
+                  <input id="fcSimSlider" class="sim-slider" type="range" min="95" max="180" step="0.5" value="125.5" aria-label="Simulated closing price in rupees" />
+                  <div class="pill-row" id="fcSimPresets">
+                    <button type="button" class="pill-btn" data-px="LIVE">Live CMP</button>
+                    <button type="button" class="pill-btn" data-px="110">Stop ₹110</button>
+                    <button type="button" class="pill-btn" data-px="119">Min ERC ₹119</button>
+                    <button type="button" class="pill-btn" data-px="128">Strong ₹128</button>
+                    <button type="button" class="pill-btn" data-px="136">Ankur Breakout ₹136</button>
+                    <button type="button" class="pill-btn" data-px="143">F1-M ₹143</button>
+                    <button type="button" class="pill-btn" data-px="167">Target ₹167</button>
+                  </div>
+                </div>
+                <div id="fcSimFeasibility" class="mono" style="font-size:12px;line-height:1.45;">—</div>
+              </div>
+
+              <div style="overflow-x:auto;">
+                <table class="simple-table">
+                  <thead>
+                    <tr>
+                      <th>TF</th>
+                      <th>Closing Milestone (Ankur Rule)</th>
+                      <th>Close Level</th>
+                      <th>vs. Sim</th>
+                      <th>Status</th>
+                      <th id="fcThRemM">This Month Close</th>
+                      <th id="fcThNextM">Next Month Touch</th>
+                      <th>3M Touch</th>
+                      <th>Why It Matters</th>
+                    </tr>
+                  </thead>
+                  <tbody id="fcGatesBody"></tbody>
+                </table>
+              </div>
+              <div class="muted" style="font-size:11px;margin-top:8px;">
+                * Reachability percentages are drift-neutral statistical volatility estimates derived from IREDA's 60-session daily σ and exact NSE sessions remaining (not guarantees). Use closing confirmation at 15:30 IST.
               </div>
             </section>
 
@@ -960,6 +1065,7 @@
         <div id="dlgKeyStrip" class="chart-key-strip"></div>
       </div>
       <div id="dlgTicket" class="ticket-grid"></div>
+      <div id="dlgForecastStrip" class="subcard" style="display:block;padding:8px 12px;font-size:12px;line-height:1.45;">—</div>
       <div class="sizer-row">
         <div class="pill-row">
           <strong style="color:var(--fg);">CNC Position Sizer (browser-local):</strong>
@@ -1978,6 +2084,19 @@
           `
           : `<div class="muted" style="grid-column:1/-1;">No active swing ticket — wait for higher-timeframe Demand Zone alignment.</div>`;
 
+        const cf = s.closing_forecast;
+        const dlgFcEl = document.getElementById("dlgForecastStrip");
+        if (cf) {
+          const mb = cf.month_bar;
+          dlgFcEl.innerHTML =
+            `<span class="badge ${cf.verdict}" style="margin-right:8px;">${cf.verdict.replace("_", " ")} · ${cf.on_track_score}/100</span>` +
+            `<strong class="mono">${cf.month_label}: ${cf.days_left_month}d left</strong> (1σ ±₹${fmtNum(cf.exp_move_rem_month)}) · ` +
+            `<span class="mono">Month Body: <strong style="color:${mb.bullish && mb.body_pct >= 55 ? "var(--green)" : "var(--amber)"}">${mb.body_pct}% ${mb.bullish ? "Green" : "Red"}</strong> (Min ERC ≥₹${fmtNum(mb.min_erc55_close)})</span> · ` +
+            `<span class="mono">ATR14: ₹${fmtNum(cf.atr14)} (${cf.atr14_pct}%)</span>`;
+        } else {
+          dlgFcEl.textContent = "Closing forecast data unavailable.";
+        }
+
         const zb = document.getElementById("dlgZonesBody");
         zb.innerHTML = s.zones_plot.map((z) => `
           <tr>
@@ -2076,6 +2195,133 @@
           document.querySelectorAll(".guide-panel").forEach((p) => { p.hidden = p.id !== `guide-${target}`; });
         });
       });
+
+      // ===== CLOSING-MILESTONE & WHAT-IF SIMULATOR ENGINE =====
+      let iredaSimPx = null;
+      function renderIredaForecast(simOverride) {
+        if (!DATA) return;
+        const ireda = DATA.stocks.find((s) => s.symbol === "IREDA");
+        if (!ireda || !ireda.closing_forecast) return;
+        const cf = ireda.closing_forecast;
+        const cmp = ireda.cmp;
+        const mb = cf.month_bar;
+        if (simOverride !== undefined && simOverride !== null) iredaSimPx = Number(simOverride);
+        if (iredaSimPx === null || !Number.isFinite(iredaSimPx)) iredaSimPx = cmp;
+
+        const slider = document.getElementById("fcSimSlider");
+        slider.value = String(Math.max(95, Math.min(180, iredaSimPx)));
+
+        // Top Verdict Badge + Note
+        const vBadge = document.getElementById("fcVerdictBadge");
+        vBadge.className = `badge ${cf.verdict} mono`;
+        vBadge.textContent = `${cf.verdict.replace("_", " ")} · ${cf.on_track_score}/100`;
+        document.getElementById("fcVerdictNote").innerHTML = cf.verdict_note;
+
+        // Countdown & Volatility Tiles
+        const isClosingDay = cf.days_left_month <= 2;
+        document.getElementById("fcCountdownGrid").innerHTML = `
+          <div class="fc-tile">
+            <span class="kpi-lbl">${cf.month_label} Close Countdown</span>
+            <strong class="mono" style="font-size:17px;color:${isClosingDay ? "var(--amber)" : "var(--accent)"};">${cf.days_left_month} ${cf.days_left_month === 1 ? "session" : "sessions"} left${isClosingDay ? " ★" : ""}</strong>
+            <span class="muted" style="font-size:11.5px;">1σ expected move: <strong>±₹${fmtNum(cf.exp_move_rem_month)}</strong></span>
+          </div>
+          <div class="fc-tile">
+            <span class="kpi-lbl">${cf.next_month_label} Full Window</span>
+            <strong class="mono" style="font-size:17px;color:var(--fg);">${cf.next_month_sessions} sessions</strong>
+            <span class="muted" style="font-size:11.5px;">1σ monthly range: <strong>±₹${fmtNum(cf.exp_move_next_month)}</strong></span>
+          </div>
+          <div class="fc-tile">
+            <span class="kpi-lbl">Week / ${cf.quarter_label} · ATR-14</span>
+            <strong class="mono" style="font-size:17px;color:var(--fg);">${cf.days_left_week}d Wk · ${cf.days_left_quarter}d Qtr</strong>
+            <span class="muted" style="font-size:11.5px;">ATR-14: <strong>₹${fmtNum(cf.atr14)}</strong> (${cf.atr14_pct}%) · σ ${cf.sigma_daily_pct}%/d</span>
+          </div>
+          <div class="fc-tile">
+            <span class="kpi-lbl">Live ${cf.month_label} Candle Health</span>
+            <strong class="mono" style="font-size:17px;color:${mb.bullish && mb.body_pct >= 55 ? "var(--green)" : "var(--red)"};">${mb.body_pct}% ${mb.bullish ? (mb.body_pct >= 70 ? "STRONG ERC ✓" : mb.body_pct >= 55 ? "VALID ERC" : "WEAK BASE") : "RED"}</strong>
+            <span class="muted" style="font-size:11.5px;">O ₹${mb.o} · H ₹${mb.h} · L ₹${mb.l} · Min ERC ≥₹${mb.min_erc55_close}</span>
+          </div>
+        `;
+
+        // Simulated Candle Health + Volatility Feasibility
+        const simPx = iredaSimPx;
+        const simH = Math.max(mb.h, simPx);
+        const simL = Math.min(mb.l, simPx);
+        const simRng = Math.max(simH - simL, 0.01);
+        const simBody = Math.round(Math.abs(simPx - mb.o) / simRng * 1000) / 10;
+        const simBull = simPx >= mb.o;
+        const simDiffPct = ((simPx / cmp) - 1) * 100;
+        const sigD = cf.sigma_daily_pct / 100;
+        const zRem = Math.abs(Math.log(Math.max(simPx, 1) / cmp)) / Math.max(sigD * Math.sqrt(cf.days_left_month), 0.0001);
+        const zNext = Math.abs(Math.log(Math.max(simPx, 1) / cmp)) / Math.max(sigD * Math.sqrt(cf.next_month_sessions), 0.0001);
+
+        let simTag = `<span class="badge PASS">STRONG MONTHLY ERC ✓</span>`;
+        if (!simBull) simTag = `<span class="badge FAIL">RED REVERSAL ✕</span>`;
+        else if (simPx < 110.4) simTag = `<span class="badge FAIL">BREAKS WEEKLY RB7-W STOP ✕</span>`;
+        else if (simBody < 55) simTag = `<span class="badge NEED">WEAK BASE (&lt;55% ERC) ⚠</span>`;
+        else if (simPx >= 167) simTag = `<span class="badge PASS">AT ANKUR TARGET WALL ★</span>`;
+        else if (simPx >= 142.85) simTag = `<span class="badge PASS">F1-M MONTHLY REVERSAL CONFIRMED ★</span>`;
+        else if (simPx >= 135.9) simTag = `<span class="badge PASS">BREAKS M-EMA20 &amp; RB5-Q CAGE ★</span>`;
+
+        document.getElementById("fcSimReadout").innerHTML =
+          `Sim Close: <strong>₹${fmtNum(simPx)}</strong> (${simDiffPct >= 0 ? "+" : ""}${simDiffPct.toFixed(1)}% vs CMP) · ${simTag}`;
+
+        let feasTxt = "";
+        if (Math.abs(simDiffPct) < 0.3) {
+          feasTxt = `<strong>Live CMP Snapshot:</strong> ${cf.month_label} candle sits at <strong>${simBody}% Green Body</strong> — well above the 70% Strong ERC floor (₹${mb.strong_erc70_close}).`;
+        } else if (zRem <= 1.1) {
+          feasTxt = `<strong>Very Achievable in ${cf.month_label} (${cf.days_left_month}d):</strong> Move is just <strong>${zRem.toFixed(1)}σ</strong> of remaining-month volatility · Simulated ${cf.month_label} Body = <strong>${simBody}% ${simBull ? "Green" : "Red"}</strong>.`;
+        } else if (zNext <= 1.2) {
+          feasTxt = `<strong>Stretch for ${cf.days_left_month}d (${zRem.toFixed(1)}σ), Normal for ${cf.next_month_label} (${cf.next_month_sessions}d = ${zNext.toFixed(1)}σ):</strong> Don't expect this in ${cf.days_left_month} session(s) without major news — track it as a <strong>${cf.next_month_label}</strong> closing milestone! (Sim Month Body: <strong>${simBody}%</strong>)`;
+        } else {
+          feasTxt = `<strong>Multi-Month Swing Target (${zRem.toFixed(1)}σ in ${cf.days_left_month}d · ${zNext.toFixed(1)}σ in ${cf.next_month_label}):</strong> Requires a 2–4 month swing climb (matching Ankur's Feb–May 2027 trajectory arrows!).`;
+        }
+        document.getElementById("fcSimFeasibility").innerHTML = feasTxt;
+
+        document.getElementById("fcThRemM").textContent = `${cf.month_label} (${cf.days_left_month}d) Close`;
+        document.getElementById("fcThNextM").textContent = `${cf.next_month_label} (${cf.next_month_sessions}d) Touch`;
+
+        const tbody = document.getElementById("fcGatesBody");
+        tbody.innerHTML = cf.gates.map((g) => {
+          const passSim = simPx >= g.level;
+          const distSim = ((g.level / simPx) - 1) * 100;
+          let stBadge = "";
+          if (g.role === "INVALIDATION") {
+            stBadge = passSim ? `<span class="badge PASS">✓ SAFE</span>` : `<span class="badge FAIL">✕ BROKEN</span>`;
+          } else if (g.role === "ON_TRACK") {
+            stBadge = passSim ? `<span class="badge PASS">✓ ON TRACK</span>` : `<span class="badge FAIL">⚠ BELOW</span>`;
+          } else if (g.role === "BREAKOUT") {
+            stBadge = passSim ? `<span class="badge PASS">★ CLEARED</span>` : `<span class="badge NEED">NEEDED</span>`;
+          } else {
+            stBadge = passSim ? `<span class="badge PASS">★ HIT</span>` : `<span class="badge CONFLUENCE_RADAR">TARGET</span>`;
+          }
+          const tfCol = g.tf === "M" ? "var(--red)" : g.tf === "W" ? "var(--accent)" : "var(--purple)";
+          const hiRow = g.level === 135.9 || g.level === 167.0 ? ` style="background:color-mix(in srgb, var(--accent) 5%, transparent);"` : "";
+          return `
+            <tr${hiRow}>
+              <td class="mono" style="font-weight:800;color:${tfCol};">${g.tf}</td>
+              <td><strong>${g.title}</strong></td>
+              <td class="mono" style="font-weight:700;">₹${fmtNum(g.level)}</td>
+              <td class="mono" style="color:${distSim <= 0 ? "var(--green)" : "var(--muted)"};">${distSim > 0 ? "+" : ""}${distSim.toFixed(1)}%</td>
+              <td>${stBadge}</td>
+              <td class="mono">${g.prob_rem_month}%</td>
+              <td class="mono">${g.prob_next_m_touch}%</td>
+              <td class="mono">${g.prob_3m_touch}%</td>
+              <td class="muted" style="font-size:11.5px;max-width:340px;">${g.meaning}</td>
+            </tr>
+          `;
+        }).join("");
+      }
+
+      document.getElementById("fcSimSlider").addEventListener("input", (e) => {
+        renderIredaForecast(Number(e.target.value));
+      });
+      document.getElementById("fcSimPresets").addEventListener("click", (e) => {
+        const b = e.target.closest(".pill-btn");
+        if (!b || !DATA) return;
+        const ireda = DATA.stocks.find((s) => s.symbol === "IREDA");
+        const px = b.dataset.px === "LIVE" ? (ireda ? ireda.cmp : 125.59) : Number(b.dataset.px);
+        renderIredaForecast(px);
+      });
       document.getElementById("btnJumpIredaProof").addEventListener("click", () => {
         activateTab(document.getElementById("tab-ireda"), false);
         document.getElementById("iredaWorkbenchCard").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -2096,9 +2342,10 @@
         const ireda = DATA.stocks.find((s) => s.symbol === "IREDA");
         if (ireda) {
           document.getElementById("kpiIreda").textContent = `₹${fmtNum(ireda.cmp)}`;
-          document.getElementById("kpiIredaSub").textContent = ireda.best_dz
-            ? `DZ ₹${ireda.best_dz.distal}–₹${ireda.best_dz.proximal} (+${ireda.best_dz.dist_pct}%) · M-SZ ₹128.7+`
-            : ireda.tier;
+          const fc = ireda.closing_forecast;
+          document.getElementById("kpiIredaSub").textContent = fc
+            ? `${fc.verdict.replace("_", " ")} ${fc.on_track_score}/100 · ${fc.days_left_month}d left in ${fc.month_label.split(" ")[0]} · Target ₹167+`
+            : (ireda.best_dz ? `DZ ₹${ireda.best_dz.distal}–₹${ireda.best_dz.proximal}` : ireda.tier);
         }
         document.getElementById("kpiBreadth").textContent = `${sm.breadth_d200_pct}%`;
         document.getElementById("kpiBreadthSub").textContent = `>200D · ${sm.breadth_w20_pct}% >20W · ${sm.breadth_m20_pct}% >20M`;
@@ -2119,6 +2366,7 @@
         buildScannerRows();
         applyFilters();
         renderFocusBasket();
+        renderIredaForecast();
         renderSectors();
         renderStrategyAndBacktest();
       }

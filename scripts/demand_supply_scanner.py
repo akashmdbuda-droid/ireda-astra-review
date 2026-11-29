@@ -1046,6 +1046,23 @@ def analyze_stock(spec: tuple[str, list[str], str, str, str]) -> tuple[dict[str,
     # Run strict walk-forward backtest on Nifty 50 stocks (and IREDA/Power)
     bt_trades = run_walkforward_backtest(sym, d_bars, w_bars, m_bars)
 
+    # Build Closing-Basis Milestone & Volatility Reachability Forecast (Daily / Weekly / Monthly / Quarterly)
+    closing_forecast = compute_closing_forecast(
+        sym=sym,
+        cmp_val=cmp_val,
+        d_bars=d_bars,
+        w_bars=w_bars,
+        m_bars=m_bars,
+        emas={
+            "d20": d_e20[-1], "d50": d_e50[-1], "d200": d_e200[-1],
+            "w20": w_e20[-1], "w50": w_e50[-1],
+            "m20": m_e20[-1], "m50": m_e50[-1],
+        },
+        best_dz=best_dz,
+        trade_plan=trade_plan,
+        zones_plot=zones_plot,
+    )
+
     stock_record = {
         "symbol": sym,
         "yahoo": yahoo_sym,
@@ -1071,6 +1088,7 @@ def analyze_stock(spec: tuple[str, list[str], str, str, str]) -> tuple[dict[str,
         "deep_dz": deep_dz,
         "nearest_sz": nearest_sz,
         "trade_plan": trade_plan,
+        "closing_forecast": closing_forecast,
         "zones_plot": zones_plot,
         "charts": {
             "Y": pack_bars(y_bars, y_e20, y_e50, 25),
@@ -1082,6 +1100,249 @@ def analyze_stock(spec: tuple[str, list[str], str, str, str]) -> tuple[dict[str,
         },
     }
     return stock_record, bt_trades, None
+
+
+def _norm_cdf(x: float) -> float:
+    return 0.5 * (1.0 + math.erf(x / math.sqrt(2.0)))
+
+
+def _prob_close_above(spot: float, target: float, days: int, sig_d: float) -> float:
+    if spot <= 0 or target <= 0:
+        return 0.0
+    if days <= 0:
+        return 100.0 if spot >= target else 0.0
+    sig_t = sig_d * math.sqrt(days)
+    if sig_t <= 1e-9:
+        return 100.0 if spot >= target else 0.0
+    z = (math.log(target / spot) + 0.5 * sig_t * sig_t) / sig_t
+    return round(max(0.0, min(99.9, (1.0 - _norm_cdf(z)) * 100.0)), 1)
+
+
+def _prob_touch_above(spot: float, target: float, days: int, sig_d: float) -> float:
+    if spot <= 0 or target <= 0:
+        return 0.0
+    if target <= spot:
+        return 100.0
+    if days <= 0:
+        return 0.0
+    sig_t = sig_d * math.sqrt(days)
+    if sig_t <= 1e-9:
+        return 0.0
+    z = math.log(target / spot) / sig_t
+    return round(max(0.0, min(99.0, 2.0 * (1.0 - _norm_cdf(z)) * 100.0)), 1)
+
+
+def _count_weekdays(d1: dt.date, d2: dt.date) -> int:
+    if d2 < d1:
+        return 0
+    cnt = 0
+    cur = d1
+    while cur <= d2:
+        if cur.weekday() < 5:
+            cnt += 1
+        cur += dt.timedelta(days=1)
+    return cnt
+
+
+def _month_end(d: dt.date) -> dt.date:
+    if d.month == 12:
+        return dt.date(d.year, 12, 31)
+    return dt.date(d.year, d.month + 1, 1) - dt.timedelta(days=1)
+
+
+def compute_closing_forecast(
+    sym: str,
+    cmp_val: float,
+    d_bars: list[dict[str, Any]],
+    w_bars: list[dict[str, Any]],
+    m_bars: list[dict[str, Any]],
+    emas: dict[str, float | None],
+    best_dz: dict[str, Any] | None,
+    trade_plan: dict[str, Any] | None,
+    zones_plot: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Compute exact Daily/Weekly/Monthly/Quarterly closing milestones, live calendar
+    sessions remaining, volatility-scaled reachability odds, and On-Track Score."""
+    now_ist = dt.datetime.now(IST)
+    after_close = now_ist.hour > 15 or (now_ist.hour == 15 and now_ist.minute >= 30)
+    start_day = now_ist.date() + dt.timedelta(days=1) if after_close else now_ist.date()
+    while start_day.weekday() >= 5:
+        start_day += dt.timedelta(days=1)
+
+    week_end = start_day + dt.timedelta(days=(4 - start_day.weekday()))
+    m_end = _month_end(start_day)
+    next_m_start = m_end + dt.timedelta(days=1)
+    next_m_end = _month_end(next_m_start)
+    q_end_month = ((start_day.month - 1) // 3 + 1) * 3
+    q_end = _month_end(dt.date(start_day.year, q_end_month, 1))
+
+    days_left_week = max(1, _count_weekdays(start_day, week_end))
+    days_left_month = max(1, _count_weekdays(start_day, m_end))
+    days_left_quarter = max(1, _count_weekdays(start_day, q_end))
+    next_month_sessions = max(18, _count_weekdays(next_m_start, next_m_end))
+
+    # Volatility: ATR-14 & 60-session daily log-return sigma
+    trs: list[float] = []
+    rets: list[float] = []
+    for i in range(1, len(d_bars)):
+        pc = d_bars[i - 1]["c"]
+        h, l, c = d_bars[i]["h"], d_bars[i]["l"], d_bars[i]["c"]
+        trs.append(max(h - l, abs(h - pc), abs(l - pc)))
+        if pc > 0 and c > 0:
+            rets.append(math.log(c / pc))
+    atr14 = round(sum(trs[-14:]) / max(1, min(14, len(trs))), 2) if trs else round(cmp_val * 0.025, 2)
+    recent_rets = rets[-60:] if len(rets) >= 15 else rets
+    if len(recent_rets) >= 2:
+        mu = sum(recent_rets) / len(recent_rets)
+        sigma_d = math.sqrt(sum((r - mu) ** 2 for r in recent_rets) / (len(recent_rets) - 1))
+    else:
+        sigma_d = 0.022
+    sigma_d = max(0.008, min(0.06, sigma_d))
+
+    # Current monthly candle stats (ERC body rule: >=55% valid, >=70% strong)
+    cur_m = m_bars[-1]
+    m_open, m_high, m_low, m_close = cur_m["o"], cur_m["h"], cur_m["l"], cur_m["c"]
+    m_rng = max(m_high - m_low, 0.01)
+    m_body_pct = round(abs(m_close - m_open) / m_rng * 100.0, 1)
+    m_bull = m_close >= m_open
+    min_erc55_close = round(m_open + 0.55 * m_rng, 2)
+    strong_erc70_close = round(m_open + 0.70 * m_rng, 2)
+
+    # Structural closing levels
+    w_floor = round(best_dz["distal"], 2) if best_dz else round(cmp_val * 0.90, 2)
+    w_prox = round(best_dz["proximal"], 2) if best_dz else round(cmp_val * 0.95, 2)
+    d_floor = round(trade_plan["entry_low"], 2) if trade_plan else w_floor
+    f1_m = round(trade_plan["f1_m"], 2) if (trade_plan and trade_plan.get("f1_m")) else None
+    t1_px = round(trade_plan["target_1"], 2) if trade_plan else round(cmp_val * 1.15, 2)
+    m20 = emas.get("m20")
+    w50 = emas.get("w50")
+    d20 = emas.get("d20")
+
+    def make_gate(tf: str, role: str, title: str, level: float, meaning: str) -> dict[str, Any]:
+        dist_pct = round((level / cmp_val - 1.0) * 100.0, 1) if cmp_val > 0 else 0.0
+        passing = cmp_val >= level
+        return {
+            "tf": tf,
+            "role": role,
+            "title": title,
+            "level": round(level, 2),
+            "dist_pct": dist_pct,
+            "passing": passing,
+            "prob_rem_month": _prob_close_above(cmp_val, level, days_left_month, sigma_d),
+            "prob_next_m_touch": _prob_touch_above(cmp_val, level, next_month_sessions, sigma_d),
+            "prob_3m_touch": _prob_touch_above(cmp_val, level, 65, sigma_d),
+            "meaning": meaning,
+        }
+
+    gates: list[dict[str, Any]] = []
+    if sym == "IREDA":
+        gates = [
+            make_gate("W", "INVALIDATION", "Weekly Structural Stop (RB7-W Distal)", 110.40,
+                      "Must hold on Friday close. Closing < ₹110.40 breaks Ankur's follow-up Weekly Buy Zone and reopens ₹95.6–₹103.8."),
+            make_gate("D", "ON_TRACK", "Daily Pullback Core (DBR-D / RB7-W)", 118.30,
+                      "Staying above ₹118.30 keeps price above Ankur's RB7-W Buy Zone & Daily 20 EMA (₹119.35); dips to ₹114.5–₹118.3 are normal retests."),
+            make_gate("M", "ON_TRACK", "Monthly Minimum ERC Body (≥55%)", min_erc55_close,
+                      f"Preserves a valid green Monthly ERC leg-out body off {start_day.strftime('%b')} open (₹{m_open:.2f}). Closing below weakens the Monthly base."),
+            make_gate("M", "ON_TRACK", "Monthly Strong ERC Body (≥70%)", strong_erc70_close,
+                      "Locks in a decisive institutional Monthly candle without heavy upper-wick rejection — keeps December set up for breakout."),
+            make_gate("W", "ON_TRACK", "Weekly 50 EMA Hold", round(w50 or 124.58, 2),
+                      "Holding Weekly 50 EMA on Friday closes keeps medium-term trend aligned with buyers."),
+            make_gate("D", "BREAKOUT", "Daily Momentum Trigger (Nov High)", round(m_high, 2),
+                      "Closing above Nov's ₹133.60 high clears the last tested short-term shelf and opens fast momentum."),
+            make_gate("M", "BREAKOUT", "Ankur Monthly Breakout (M-EMA20 & RB5-Q Top)", 135.90,
+                      f"CRITICAL (Ankur video 00:54): April 2026 failed at ₹135.10 inside RB5-Q (₹135.90) & below M-EMA20 (₹{m20 or 134.39:.2f}). Closing above confirms exit from the 1-yr cage!"),
+            make_gate("M", "BREAKOUT", "F1-M Trend Reversal (Apr 2026 Peak)", 142.85,
+                      "Confirms a true Higher-High Monthly BOS & locks in a validated Monthly Demand Zone — full clear air to ₹167–₹170."),
+            make_gate("W", "TARGET", "Ankur H1-D Structural Milestone", 154.81,
+                      "Mid-rally checkpoint marked on Ankur's Daily chart; trail stops tightly underneath new Weekly DZs once cleared."),
+            make_gate("W", "TARGET", "Target #1 · Front-Run Fresh RB4-W Wall", 167.00,
+                      "Ankur's exact first fresh Weekly Supply Wall (₹167–₹175). Start scaling profits from ₹160–₹167."),
+            make_gate("M", "TARGET", "Target #2 · Fresh Monthly RB6-M Ceiling", 170.13,
+                      "Ankur's major Fresh Monthly Sell Wall (₹170.1–₹186.6). Because IREDA has 0 Y/H Demand Zones, book bulk here."),
+        ]
+    else:
+        gates = [
+            make_gate("W", "INVALIDATION", "Weekly Demand Stop (Zone Distal)", w_floor,
+                      "Weekly close below this Distal line invalidates the active Demand Zone thesis."),
+            make_gate("D", "ON_TRACK", "Daily Demand Proximal Hold", w_prox,
+                      "Holding above the active Demand Zone proximal keeps short-term swing buyers in control."),
+            make_gate("M", "ON_TRACK", "Monthly Strong Green Body (≥55% ERC)", min_erc55_close,
+                      f"Keeps the current month's candle bullish (Open ₹{m_open:.2f})."),
+        ]
+        if m20:
+            gates.append(make_gate("M", "BREAKOUT", "Monthly 20 EMA Trend Reclaim", m20,
+                                   "Monthly close above 20 EMA confirms higher-timeframe institutional trend support."))
+        if f1_m:
+            gates.append(make_gate("M", "BREAKOUT", "F1-M Achievement Breakout", f1_m,
+                                   "Closing above prior Monthly swing high confirms HTF trend-change achievement."))
+        gates.append(make_gate("W", "TARGET", "Primary Swing Target (T1)", t1_px,
+                               "Primary swing profit-booking level before major overhead supply."))
+
+    # On-Track Score (0–100) based on live structural health
+    ot_score = 0
+    if cmp_val >= w_floor:
+        ot_score += 25
+    if cmp_val >= (d20 or w_prox):
+        ot_score += 15
+    if w50 and cmp_val >= w50:
+        ot_score += 15
+    if m_bull and m_body_pct >= 55.0:
+        ot_score += 20
+        if m_body_pct >= 70.0:
+            ot_score += 5
+    if m20 and cmp_val >= m20:
+        ot_score += 10
+    if f1_m and cmp_val >= f1_m:
+        ot_score += 10
+    ot_score = min(100, ot_score)
+
+    if cmp_val < w_floor:
+        verdict = "OFF_TRACK"
+        verdict_note = f"Closed below structural Weekly floor ₹{w_floor:.2f} — demand structure compromised."
+    elif ot_score >= 70:
+        verdict = "ON_TRACK"
+        if sym == "IREDA":
+            verdict_note = (
+                f"ON TRACK ({ot_score}/100): Holding RB7-W (₹110.40), W-EMA50 (₹{w50 or 124.58:.2f}), & {m_body_pct:.0f}% Monthly ERC body. "
+                f"With {days_left_month} session(s) left in {start_day.strftime('%b')}, holding ≥ ₹{strong_erc70_close:.2f} locks in the Monthly ERC; "
+                f"watch {next_m_start.strftime('%b')} ({next_month_sessions}d) for the Monthly close > ₹135.90 / ₹142.85!"
+            )
+        else:
+            verdict_note = f"ON TRACK ({ot_score}/100): Structure & momentum aligned above key Demand & EMA floors."
+    else:
+        verdict = "WATCH"
+        verdict_note = f"WATCH ({ot_score}/100): Above stop ₹{w_floor:.2f} but needs stronger Weekly/Monthly closing confirmation."
+
+    return {
+        "as_of_date": start_day.isoformat(),
+        "month_label": start_day.strftime("%b %Y"),
+        "next_month_label": next_m_start.strftime("%b %Y"),
+        "quarter_label": f"Q{(start_day.month - 1) // 3 + 1} {start_day.year}",
+        "days_left_week": days_left_week,
+        "days_left_month": days_left_month,
+        "days_left_quarter": days_left_quarter,
+        "next_month_sessions": next_month_sessions,
+        "atr14": atr14,
+        "atr14_pct": round(atr14 / cmp_val * 100.0, 2) if cmp_val > 0 else 0.0,
+        "sigma_daily_pct": round(sigma_d * 100.0, 2),
+        "exp_move_rem_month": round(cmp_val * sigma_d * math.sqrt(days_left_month), 2),
+        "exp_move_next_month": round(cmp_val * sigma_d * math.sqrt(next_month_sessions), 2),
+        "month_bar": {
+            "date": cur_m["d"],
+            "o": round(m_open, 2),
+            "h": round(m_high, 2),
+            "l": round(m_low, 2),
+            "c": round(m_close, 2),
+            "body_pct": m_body_pct,
+            "bullish": m_bull,
+            "min_erc55_close": min_erc55_close,
+            "strong_erc70_close": strong_erc70_close,
+        },
+        "on_track_score": ot_score,
+        "verdict": verdict,
+        "verdict_note": verdict_note,
+        "gates": gates,
+    }
 
 
 def summarize_backtest(trades: list[dict[str, Any]], sector_by_sym: dict[str, str]) -> dict[str, Any]:

@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <title>IREDA FVG, AVWAP, Fibonacci &amp; Multi-Timeframe Technical Lab — Live</title>
+  <script>
+    (function () {
+      try {
+        const s = localStorage.getItem("color-scheme");
+        if (s === "dark" || s === "light") document.querySelector('meta[name="color-scheme"]').content = s;
+      } catch (e) {}
+    })();
+  </script>
+  <script src="https://code.highcharts.com/stock/highstock.js"></script>
+  <style>
+    :root {
+      --bg: light-dark(#f8fafc, #0b1220);
+      --card: light-dark(#ffffff, #111827);
+      --card-2: light-dark(#f1f5f9, #1e293b);
+      --border: light-dark(#cbd5e1, #334155);
+      --fg: light-dark(#0f172a, #f8fafc);
+      --muted: light-dark(#475569, #94a3b8);
+      --accent: light-dark(#0284c7, #38bdf8);
+      --accent-ink: light-dark(#ffffff, #020617);
+      --green: light-dark(#15803d, #22c55e);
+      --amber: light-dark(#b45309, #f59e0b);
+      --red: light-dark(#b91c1c, #ef4444);
+      --purple: light-dark(#7e22ce, #c084fc);
+      --shadow: light-dark(0 1px 3px rgba(15, 23, 42, 0.08), 0 4px 20px rgba(0, 0, 0, 0.35));
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif; background: var(--bg); color: var(--fg); line-height: 1.45; font-size: 14px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+    .muted { color: var(--muted); }
+    .wrap { max-width: 1380px; margin: 0 auto; padding: 14px 16px 48px; display: flex; flex-direction: column; gap: 14px; }
+    .topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+    .nav-links { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+    .btn { background: var(--card); color: var(--fg); border: 1px solid var(--border); border-radius: 8px; padding: 6px 11px; font-size: 12.5px; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; min-block-size: 32px; }
+    .btn:hover { border-color: var(--accent); color: var(--accent); }
+    .btn.primary { border-color: var(--accent); color: var(--accent); }
+    .btn.primary:hover { background: var(--accent); color: var(--accent-ink); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; box-shadow: var(--shadow); }
+    .tf-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+    @media (max-width: 1020px) { .tf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 520px) { .tf-grid { grid-template-columns: 1fr; } }
+    .tf-card { text-align: left; background: var(--card-2); color: var(--fg); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
+    .tf-card:hover { border-color: var(--accent); }
+    .tf-card.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--card-2)); }
+    .badge { display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 700; border: 1px solid var(--border); white-space: nowrap; }
+    .badge.BULL, .badge.ACTIVE { color: var(--green); border-color: var(--green); background: color-mix(in srgb, var(--green) 12%, transparent); }
+    .badge.MIXED, .badge.PARTIAL { color: var(--amber); border-color: var(--amber); background: color-mix(in srgb, var(--amber) 12%, transparent); }
+    .badge.BEAR { color: var(--red); border-color: var(--red); background: color-mix(in srgb, var(--red) 12%, transparent); }
+    .badge.FILLED { color: var(--muted); border-color: var(--border); }
+
+    .pill-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .pill-btn { background: var(--card-2); color: var(--muted); border: 1px solid var(--border); border-radius: 7px; padding: 5px 10px; font-size: 12px; font-weight: 700; cursor: pointer; min-block-size: 30px; }
+    .pill-btn.active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+    .tog-label { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 7px; border: 1px solid var(--border); background: var(--card-2); font-size: 12px; font-weight: 600; cursor: pointer; user-select: none; }
+    .tog-label input { accent-color: var(--accent); cursor: pointer; }
+
+    .chart-shell { width: 100%; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--card-2); margin-top: 10px; }
+    .chart-ohlc-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 7px 12px; border-bottom: 1px solid var(--border); background: var(--card); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; min-height: 32px; }
+    .ohlc-items { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+    .ohlc-cursor-pill { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 5px; font-weight: 800; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 42%, transparent); }
+    .hc-box { width: 100%; height: 480px; min-height: 480px; background: var(--card-2); }
+    @media (max-width: 640px) { .hc-box { height: 370px; min-height: 370px; } }
+    .chart-shell .highcharts-container { cursor: crosshair; }
+
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .grid-2 { display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px; }
+    @media (max-width: 900px) { .grid-3, .grid-2 { grid-template-columns: 1fr; } }
+    .subcard { background: var(--card-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+    .simple-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    .simple-table th, .simple-table td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }
+    .simple-table th { font-size: 11px; color: var(--muted); text-transform: uppercase; }
+    .status-bar { padding: 8px 12px; border-radius: 8px; font-size: 12px; background: color-mix(in srgb, var(--green) 11%, var(--card-2)); border: 1px solid color-mix(in srgb, var(--green) 42%, var(--border)); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <div>
+        <div style="font-size:18px;font-weight:800;letter-spacing:-0.01em;">⚡ IREDA.NS — Live FVG, AVWAP, Fibonacci &amp; Technical Structure Lab</div>
+        <div class="mono muted" style="font-size:11.5px;" id="metaLine">Loading live fvg_technicals_state.json…</div>
+      </div>
+      <nav class="nav-links" aria-label="Site navigation">
+        <a class="btn primary" href="./index.html">⌂ Home Hub</a>
+        <a class="btn" href="./scanner.html">🇮🇳 India D&amp;S Scanner</a>
+        <a class="btn" href="./us_scanner.html">🇺🇸 US Stocks D&amp;S</a>
+        <a class="btn" href="./cockpit.html">Macro Cockpit</a>
+        <button type="button" class="btn primary" id="btnRefresh">↻ Refresh Live</button>
+        <button type="button" class="btn" id="btnTheme">Theme</button>
+      </nav>
+    </header>
+
+    <div class="status-bar" id="liveStatusBar">
+      <div><strong style="color:var(--green);">LIVE AUTO-REFRESHING ENGINE:</strong> Replaces the old frozen Nov 13 Astra snapshot — refreshes automatically via GitHub Actions with live Yahoo Finance OHLCV across Monthly, Weekly, Daily, 60-Min &amp; 15-Min.</div>
+      <span id="livePriceBadge" class="mono" style="font-weight:800;font-size:13px;">—</span>
+    </div>
+
+    <!-- 5-Timeframe Structural Alignment Cards -->
+    <section class="card">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+        <strong style="font-size:15px;">1. Multi-Timeframe Alignment (Click Any Card to Inspect Its Chart &amp; FVGs)</strong>
+        <span class="muted" style="font-size:12px;">EMA 20/50 Posture · RSI (14) · MACD · Active Fair Value Gaps</span>
+      </div>
+      <div id="tfCardsGrid" class="tf-grid"></div>
+    </section>
+
+    <!-- Interactive Highcharts Candlestick + FVG / AVWAP / Bollinger / Fib / Trendlines -->
+    <section class="card">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+        <div>
+          <strong style="font-size:15px;" id="chartHeading">2. Interactive Multi-Timeframe Candlesticks &amp; Overlays</strong>
+          <div class="muted" style="font-size:12px;">Toggle overlays cleanly — green boxes = Active Bullish FVGs (support imbalances), red boxes = Active Bearish FVGs (overhead gaps).</div>
+        </div>
+        <div class="pill-row">
+          <label class="tog-label"><input type="checkbox" id="togFvgActive" checked /> Active FVGs</label>
+          <label class="tog-label"><input type="checkbox" id="togFvgFilled" /> Filled FVGs</label>
+          <label class="tog-label"><input type="checkbox" id="togEma" checked /> EMAs (20/50/200)</label>
+          <label class="tog-label"><input type="checkbox" id="togBb" /> Bollinger (20,2)</label>
+          <label class="tog-label"><input type="checkbox" id="togAvwap" checked /> AVWAP &amp; POC</label>
+          <label class="tog-label"><input type="checkbox" id="togFib" /> Fibonacci</label>
+          <label class="tog-label"><input type="checkbox" id="togTl" checked /> Trendlines</label>
+        </div>
+      </div>
+
+      <div class="chart-shell">
+        <div id="fvgOhlcBar" class="chart-ohlc-bar" aria-live="polite">Loading candles…</div>
+        <div id="fvgChart" class="hc-box"></div>
+      </div>
+    </section>
+
+    <!-- Benchmark vs Sector vs Stock Separate Context -->
+    <section class="card">
+      <strong style="font-size:15px;">3. Market Context (Benchmark · Sector · Stock Separate)</strong>
+      <div class="muted" style="font-size:12px;margin-bottom:10px;">Nifty 50 (`^NSEI`) and Nifty PSE (`^CNXPSE`) tracked independently alongside IREDA.</div>
+      <div id="contextGrid" class="grid-3"></div>
+    </section>
+
+    <!-- Active Fair Value Gaps Table + Fibonacci & Volume Profile -->
+    <div class="grid-2">
+      <section class="card">
+        <strong style="font-size:15px;" id="fvgTableTitle">4. Active Fair Value Gaps (Unfilled Price Imbalances)</strong>
+        <div class="muted" style="font-size:12px;margin-bottom:8px;">3-candle institutional imbalances where price jumped so fast orders were left behind.</div>
+        <div style="overflow-x:auto;">
+          <table class="simple-table mono">
+            <thead><tr><th>Type</th><th>Origin Date</th><th>Gap Range (₹)</th><th>Mid ₹</th><th>Size</th><th>Status</th></tr></thead>
+            <tbody id="fvgTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <strong style="font-size:15px;">5. Fibonacci Retracement &amp; 120-Day Volume Profile</strong>
+        <div id="vpSummary" class="subcard" style="margin:8px 0 10px;font-size:12.5px;">—</div>
+        <table class="simple-table mono">
+          <thead><tr><th>Fib Ratio (Oct–Nov Swing)</th><th>Price (₹)</th><th>vs. CMP</th></tr></thead>
+          <tbody id="fibTableBody"></tbody>
+        </table>
+      </section>
+    </div>
+
+    <footer class="muted" style="font-size:11.5px;text-align:center;padding-top:6px;">
+      Need the historical frozen Nov 13 diagnostic snapshot? <a href="./review.html" style="color:var(--accent);">Open Legacy Archive (review.html)</a> · Live Demand &amp; Supply Zones: <a href="./scanner.html" style="color:var(--accent);">Open India D&amp;S Hub</a>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      let DATA = null;
+      let activeTf = "daily";
+      let chartInst = null;
+      const GH_REPO = "akashmdbuda-droid/ireda-astra-review";
+      const GH_WORKFLOW = "daily_cockpit.yml";
+      const GH_TOKEN_KEY = "ireda_cockpit_gh_pat_v1";
+
+      const colorMeta = document.querySelector('meta[name="color-scheme"]');
+      const getSys = () => window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      const getScheme = () => (colorMeta.content === "dark" || colorMeta.content === "light") ? colorMeta.content : getSys();
+      function syncThemeBtn() { document.getElementById("btnTheme").textContent = getScheme() === "dark" ? "☀ Light" : "☾ Dark"; }
+      document.getElementById("btnTheme").addEventListener("click", () => {
+        const target = getScheme() === "dark" ? "light" : "dark";
+        try {
+          if (target === getSys()) { localStorage.removeItem("color-scheme"); colorMeta.content = "light dark"; }
+          else { localStorage.setItem("color-scheme", target); colorMeta.content = target; }
+        } catch (e) { colorMeta.content = target; }
+        syncThemeBtn();
+        if (DATA) renderChart();
+      });
+      syncThemeBtn();
+
+      const fmt = (v, d = 2) => (v === null || v === undefined || Number.isNaN(Number(v))) ? "—" : Number(v).toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: d });
+      const fmtSign = (v) => `${v >= 0 ? "+" : ""}${Number(v).toFixed(2)}%`;
+
+      function getChartColors() {
+        const dark = getScheme() === "dark";
+        return dark
+          ? { bg: "#0b1220", plotBg: "#0f172a", grid: "#1e293b", border: "#334155", fg: "#f8fafc", muted: "#94a3b8", accent: "#38bdf8", accentInk: "#020617", crosshair: "rgba(148,163,184,0.72)", pillBg: "#334155", pillFg: "#f8fafc" }
+          : { bg: "#ffffff", plotBg: "#ffffff", grid: "#e2e8f0", border: "#cbd5e1", fg: "#0f172a", muted: "#475569", accent: "#0284c7", accentInk: "#ffffff", crosshair: "rgba(71,85,105,0.65)", pillBg: "#0f172a", pillFg: "#ffffff" };
+      }
+
+      const postureMeta = (p) => {
+        if (p === "ABOVE_FAST_AND_SLOW_MA" || p === "ABOVE_FAST_MA") return ["BULL", "Bullish (> EMA 20/50)"];
+        if (p === "BELOW_FAST_AND_SLOW_MA" || p === "BELOW_FAST_MA") return ["BEAR", "Bearish (< EMA 20/50)"];
+        return ["MIXED", "Mixed MA Posture"];
+      };
+
+      function renderTfCards() {
+        const order = [["monthly", "Monthly"], ["weekly", "Weekly"], ["daily", "Daily"], ["60m", "60-Min"], ["15m", "15-Min"]];
+        const grid = document.getElementById("tfCardsGrid");
+        grid.innerHTML = "";
+        for (const [key, label] of order) {
+          const tf = DATA.timeframes[key];
+          if (!tf) continue;
+          const [cls, pLbl] = postureMeta(tf.posture);
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "tf-card" + (activeTf === key ? " active" : "");
+          btn.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <strong>${label}</strong>
+              <span class="badge ${cls}">${cls}</span>
+            </div>
+            <div class="mono" style="font-size:15px;font-weight:800;">₹${fmt(tf.close)} <span style="font-size:11.5px;color:${tf.chg_pct >= 0 ? "var(--green)" : "var(--red)"};">${fmtSign(tf.chg_pct)}</span></div>
+            <div class="muted" style="font-size:11.5px;">${pLbl}</div>
+            <div class="mono muted" style="font-size:11px;">RSI <strong>${tf.rsi14 ?? "—"}</strong> · FVG <strong style="color:var(--green)">${tf.fvg_counts.active_bull}B</strong> / <strong style="color:var(--red)">${tf.fvg_counts.active_bear}S</strong></div>
+          `;
+          btn.addEventListener("click", () => { activeTf = key; renderTfCards(); renderChart(); renderFvgTable(); });
+          grid.appendChild(btn);
+        }
+      }
+
+      function renderChart() {
+        const tf = DATA.timeframes[activeTf];
+        if (!tf || typeof Highcharts === "undefined") return;
+        document.getElementById("chartHeading").textContent = `2. IREDA.NS (${activeTf.toUpperCase()}) — Candlesticks, Fair Value Gaps, AVWAP & RSI`;
+        if (chartInst) { try { chartInst.destroy(); } catch (e) {} chartInst = null; }
+
+        const showFvgAct = document.getElementById("togFvgActive").checked;
+        const showFvgFil = document.getElementById("togFvgFilled").checked;
+        const showEma = document.getElementById("togEma").checked;
+        const showBb = document.getElementById("togBb").checked;
+        const showAvwap = document.getElementById("togAvwap").checked;
+        const showFib = document.getElementById("togFib").checked;
+        const showTl = document.getElementById("togTl").checked;
+
+        const th = getChartColors();
+        // bar format: [t, d, o, h, l, c, v, e20, e50, e200, bbU, bbL, rsi, avLow, avHigh]
+        const barObjs = tf.bars.map((b, i) => ({
+          ts: b[0], date: b[1], o: b[2], h: b[3], l: b[4], c: b[5], v: b[6],
+          e20: b[7], e50: b[8], e200: b[9], bbU: b[10], bbL: b[11], rsi: b[12], avLow: b[13], avHigh: b[14],
+          prevClose: i > 0 ? tf.bars[i - 1][5] : b[2],
+        }));
+        const barByTs = new Map(barObjs.map((b) => [b.ts, b]));
+        const latest = barObjs[barObjs.length - 1];
+        let hovered = latest, cursorPx = null;
+        const ohlcEl = document.getElementById("fvgOhlcBar");
+
+        const renderOhlc = (bar, cur) => {
+          if (!bar) return;
+          const up = bar.c >= bar.o;
+          const chg = ((bar.c - (bar.prevClose || bar.o)) / (bar.prevClose || bar.o || 1)) * 100;
+          const curHtml = cur != null && Number.isFinite(cur)
+            ? `<span class="ohlc-cursor-pill">Cursor ₹${fmt(cur)}</span>`
+            : `<span class="muted" style="font-size:11px;">Move cursor for crosshair</span>`;
+          ohlcEl.innerHTML =
+            `<div class="ohlc-items"><strong>IREDA · ${activeTf.toUpperCase()}</strong><span class="muted">${bar.date}</span>` +
+            `<span>O <strong>₹${fmt(bar.o)}</strong></span><span>H <strong style="color:var(--green);">₹${fmt(bar.h)}</strong></span>` +
+            `<span>L <strong style="color:var(--red);">₹${fmt(bar.l)}</strong></span>` +
+            `<span>C <strong style="color:${up ? "var(--green)" : "var(--red)"};">₹${fmt(bar.c)} (${chg >= 0 ? "+" : ""}${chg.toFixed(1)}%)</strong></span>` +
+            (bar.e20 != null ? `<span>E20 <strong style="color:#38bdf8;">₹${fmt(bar.e20)}</strong></span>` : "") +
+            (bar.avLow != null ? `<span>AVWAP <strong style="color:#f59e0b;">₹${fmt(bar.avLow)}</strong></span>` : "") +
+            (bar.rsi != null ? `<span>RSI <strong style="color:#a855f7;">${bar.rsi}</strong></span>` : "") +
+            `</div>${curHtml}`;
+        };
+        renderOhlc(latest, null);
+
+        const series = [
+          { name: "IREDA", type: "candlestick", yAxis: 0, data: barObjs.map((b) => [b.ts, b.o, b.h, b.l, b.c]), color: "#ef4444", lineColor: "#ef4444", upColor: "#22c55e", upLineColor: "#22c55e", zIndex: 4 },
+        ];
+        if (showEma) {
+          if (barObjs.some((b) => b.e20 != null)) series.push({ name: "EMA 20", type: "line", yAxis: 0, data: barObjs.map((b) => [b.ts, b.e20]), color: "#38bdf8", lineWidth: 1.4, marker: { enabled: false }, zIndex: 5 });
+          if (barObjs.some((b) => b.e50 != null)) series.push({ name: "EMA 50", type: "line", yAxis: 0, data: barObjs.map((b) => [b.ts, b.e50]), color: "#d946ef", lineWidth: 1.3, marker: { enabled: false }, zIndex: 5 });
+          if (barObjs.some((b) => b.e200 != null)) series.push({ name: "EMA 200", type: "line", yAxis: 0, data: barObjs.map((b) => [b.ts, b.e200]), color: "#a855f7", dashStyle: "ShortDash", lineWidth: 1.3, marker: { enabled: false }, zIndex: 5 });
+        }
+        if (showBb && barObjs.some((b) => b.bbU != null)) {
+          series.push({ name: "BB Upper", type: "line", yAxis: 0, data: barObjs.map((b) => [b.ts, b.bbU]), color: "rgba(148,163,184,0.7)", dashStyle: "Dot", lineWidth: 1.1, marker: { enabled: false }, zIndex: 3 });
+          series.push({ name: "BB Lower", type: "line", yAxis: 0, data: barObjs.map((b) => [b.ts, b.bbL]), color: "rgba(148,163,184,0.7)", dashStyle: "Dot", lineWidth: 1.1, marker: { enabled: false }, zIndex: 3 });
+        }
+        if (showAvwap) {
+          if (barObjs.some((b) => b.avLow != null)) series.push({ name: `AVWAP (Low ${tf.avwap_low.anchor_date.slice(5)})`, type: "line", yAxis: 0, data: barObjs.map((b) => [b.ts, b.avLow]), color: "#f59e0b", lineWidth: 1.7, marker: { enabled: false }, zIndex: 5 });
+          if (barObjs.some((b) => b.avHigh != null)) series.push({ name: `AVWAP (High ${tf.avwap_high.anchor_date.slice(5)})`, type: "line", yAxis: 0, data: barObjs.map((b) => [b.ts, b.avHigh]), color: "#f43f5e", dashStyle: "ShortDot", lineWidth: 1.4, marker: { enabled: false }, zIndex: 5 });
+        }
+        if (showTl && tf.trendlines) {
+          for (const tl of tf.trendlines) {
+            series.push({ name: tl.label, type: "line", yAxis: 0, data: [[tl.t1, tl.y1], [tl.t2, tl.y2]], color: tl.kind === "res" ? "#ef4444" : "#22c55e", dashStyle: tl.kind === "res" ? "ShortDash" : "Solid", lineWidth: 1.8, marker: { enabled: true, radius: 3 }, zIndex: 6 });
+          }
+        }
+        series.push({ name: "RSI (14)", type: "line", yAxis: 1, data: barObjs.map((b) => [b.ts, b.rsi]), color: "#a855f7", lineWidth: 1.5, marker: { enabled: false } });
+
+        const plotLines = [];
+        if (showAvwap && tf.volume_profile && tf.volume_profile.poc) {
+          plotLines.push({ value: tf.volume_profile.poc, color: "#eab308", dashStyle: "Dash", width: 1.4, zIndex: 4, label: { text: `POC ₹${tf.volume_profile.poc}`, align: "right", x: -6, style: { color: "#eab308", fontSize: "10px", fontWeight: "700", fontFamily: "ui-monospace, monospace" } } });
+        }
+        if (showFib) {
+          const fibSrc = activeTf === "daily" ? DATA.active_swing_fib : tf.fibonacci;
+          for (const lv of (fibSrc.levels || [])) {
+            if (["23.6%", "38.2%", "50.0% (Equilibrium)", "61.8% (Golden Pocket)", "127.2% Ext"].includes(lv.ratio)) {
+              plotLines.push({ value: lv.price, color: "rgba(56,189,248,0.55)", dashStyle: "Dot", width: 1.1, zIndex: 3, label: { text: `Fib ${lv.ratio.split(" ")[0]} ₹${lv.price}`, align: "left", x: 6, style: { color: th.accent, fontSize: "9.5px", fontWeight: "700", fontFamily: "ui-monospace, monospace" } } });
+            }
+          }
+        }
+
+        const fvgsToDraw = [
+          ...(showFvgAct ? tf.active_fvgs : []),
+          ...(showFvgFil ? tf.filled_fvgs : []),
+        ];
+
+        chartInst = Highcharts.stockChart("fvgChart", {
+          chart: {
+            backgroundColor: th.bg, plotBackgroundColor: th.plotBg,
+            height: window.innerWidth <= 640 ? 370 : 480, marginRight: 78, spacing: [8, 12, 10, 10],
+            events: {
+              render: function () {
+                if (this._fvgShapes) this._fvgShapes.forEach((s) => { try { s.destroy(); } catch (e) {} });
+                this._fvgShapes = [];
+                const xAx = this.xAxis[0], yAx = this.yAxis[0];
+                if (!xAx || !yAx) return;
+                const pL = this.plotLeft, pR = this.plotLeft + this.plotWidth, pT = yAx.top, pB = yAx.top + yAx.height;
+                for (const g of fvgsToDraw) {
+                  let yT = yAx.toPixels(g.high, false), yB = yAx.toPixels(g.low, false);
+                  if (!Number.isFinite(yT) || !Number.isFinite(yB) || yB < pT || yT > pB) continue;
+                  yT = Math.max(pT, Math.min(pB, yT)); yB = Math.max(pT, Math.min(pB, yB));
+                  let xS = xAx.toPixels(g.t, false);
+                  if (!Number.isFinite(xS)) xS = pL;
+                  xS = Math.max(pL, Math.min(pR - 14, xS));
+                  const isFilled = g.status === "FILLED";
+                  const isBull = g.kind === "BULLISH";
+                  const fill = isFilled ? "rgba(148,163,184,0.10)" : (isBull ? "rgba(34,197,94,0.19)" : "rgba(244,63,94,0.17)");
+                  const stroke = isFilled ? "rgba(148,163,184,0.45)" : (isBull ? "#22c55e" : "#f43f5e");
+                  this._fvgShapes.push(this.renderer.rect(xS, yT, Math.max(14, pR - xS), Math.max(2.5, yB - yT)).attr({ fill, stroke, "stroke-width": isFilled ? 0.7 : 1, "stroke-dasharray": isFilled ? "2,2" : "none", zIndex: 1 }).add());
+                }
+              },
+              destroy: function () { if (this._xhairCleanup) { try { this._xhairCleanup(); } catch (e) {} } },
+            },
+          },
+          rangeSelector: { enabled: false }, credits: { enabled: false },
+          xAxis: { ordinal: true, lineColor: th.border, gridLineWidth: 1, gridLineColor: th.grid, crosshair: false, labels: { style: { color: th.muted, fontSize: "10.5px", fontFamily: "ui-monospace, monospace" } } },
+          yAxis: [
+            { height: "74%", opposite: true, lineColor: th.border, gridLineColor: th.grid, labels: { align: "left", x: 6, style: { color: th.muted, fontSize: "10.5px", fontFamily: "ui-monospace, monospace" } }, plotLines },
+            { top: "78%", height: "22%", offset: 0, opposite: true, min: 10, max: 90, lineColor: th.border, gridLineColor: th.grid, title: { text: "RSI", style: { color: "#a855f7", fontSize: "10px", fontWeight: "700" } }, labels: { align: "left", x: 6, style: { color: th.muted, fontSize: "9.5px", fontFamily: "ui-monospace, monospace" } }, plotLines: [{ value: 70, color: "#ef4444", dashStyle: "Dot", width: 1 }, { value: 30, color: "#22c55e", dashStyle: "Dot", width: 1 }] },
+          ],
+          legend: { enabled: true, itemStyle: { color: th.fg, fontSize: "11px" } },
+          navigator: { enabled: barObjs.length > 25, height: 24 }, scrollbar: { enabled: barObjs.length > 25 },
+          tooltip: { enabled: false },
+          plotOptions: { series: { animation: false, dataGrouping: { enabled: false } }, candlestick: { maxPointWidth: 28 } },
+          series,
+        });
+
+        // Synchronized TradingView + crosshair
+        if (chartInst && chartInst.container && chartInst.renderer) {
+          const chart = chartInst, ren = chart.renderer;
+          const grp = ren.g("tv-crosshair").attr({ zIndex: 9 }).css({ pointerEvents: "none" }).add();
+          const hLine = ren.path(["M", 0, 0, "L", 0, 0]).attr({ stroke: th.crosshair, "stroke-width": 1.1, "stroke-dasharray": "4,3" }).hide().add(grp);
+          const vLine = ren.path(["M", 0, 0, "L", 0, 0]).attr({ stroke: th.crosshair, "stroke-width": 1.1, "stroke-dasharray": "4,3" }).hide().add(grp);
+          const yBg = ren.rect(0, 0, 62, 20, 4).attr({ fill: th.accent }).hide().add(grp);
+          const yTxt = ren.text("", 0, 0).css({ color: th.accentInk, fontSize: "10.5px", fontWeight: "800", fontFamily: "ui-monospace, monospace" }).hide().add(grp);
+          const xBg = ren.rect(0, 0, 82, 19, 4).attr({ fill: th.pillBg }).hide().add(grp);
+          const xTxt = ren.text("", 0, 0).css({ color: th.pillFg, fontSize: "10px", fontWeight: "700", fontFamily: "ui-monospace, monospace" }).hide().add(grp);
+          const hideAll = () => { hLine.hide(); vLine.hide(); yBg.hide(); yTxt.hide(); xBg.hide(); xTxt.hide(); cursorPx = null; };
+          const onMove = (ev) => {
+            const y0 = chart.yAxis[0], y1 = chart.yAxis[1];
+            const r = chart.container.getBoundingClientRect(), cx = ev.clientX - r.left, cy = ev.clientY - r.top;
+            const pL = chart.plotLeft, pR = chart.plotLeft + chart.plotWidth;
+            const inP = cy >= y0.top && cy <= y0.top + y0.height, inR = y1 && cy >= y1.top && cy <= y1.top + y1.height;
+            if (cx < pL || cx > pR || (!inP && !inR)) { hideAll(); renderOhlc(hovered || latest, null); return; }
+            const ay = inP ? y0 : y1, val = ay.toValue(cy, false);
+            if (!Number.isFinite(val)) return;
+            cursorPx = inP ? val : null;
+            const yPx = Math.round(cy) + 0.5;
+            hLine.attr({ d: ["M", pL, yPx, "L", pR, yPx] }).show();
+            yTxt.attr({ text: inP ? `₹${val.toFixed(2)}` : `RSI ${val.toFixed(1)}` }).show();
+            const tb = yTxt.getBBox(), pw = Math.max(58, Math.ceil(tb.width) + 12), ph = 20, py = Math.max(ay.top, Math.min(ay.top + ay.height - ph, Math.round(cy - ph / 2))), px = pR + 2;
+            yBg.attr({ x: px, y: py, width: pw, height: ph }).show();
+            yTxt.attr({ x: Math.round(px + (pw - tb.width) / 2), y: py + 14 }).show();
+            let bar = null, snapX = null;
+            const pts = chart.series[0] && chart.series[0].points;
+            if (pts) {
+              let bestD = Infinity, bestPt = null;
+              for (const pt of pts) {
+                if (pt.plotX === undefined || pt.isNull) continue;
+                const x = pL + pt.plotX;
+                if (x < pL - 2 || x > pR + 2) continue;
+                const d = Math.abs(x - cx);
+                if (d < bestD) { bestD = d; bestPt = pt; snapX = x; }
+              }
+              if (bestPt) bar = barByTs.get(bestPt.x);
+            }
+            const botY = y1 ? y1.top + y1.height : y0.top + y0.height;
+            if (bar && Number.isFinite(snapX)) {
+              hovered = bar;
+              const xPx = Math.round(Math.max(pL, Math.min(pR, snapX))) + 0.5;
+              vLine.attr({ d: ["M", xPx, y0.top, "L", xPx, botY] }).show();
+              xTxt.attr({ text: bar.date }).show();
+              const db = xTxt.getBBox(), dw = Math.max(66, Math.ceil(db.width) + 12), dh = 19, dx = Math.max(pL, Math.min(pR - dw, Math.round(xPx - dw / 2))), dy = Math.round(botY + 2);
+              xBg.attr({ x: dx, y: dy, width: dw, height: dh }).show();
+              xTxt.attr({ x: Math.round(dx + (dw - db.width) / 2), y: dy + 13 }).show();
+            }
+            renderOhlc(hovered || latest, cursorPx);
+          };
+          const onLeave = () => { hideAll(); hovered = latest; renderOhlc(latest, null); };
+          chart.container.addEventListener("pointermove", onMove);
+          chart.container.addEventListener("pointerleave", onLeave);
+          chart._xhairCleanup = () => { chart.container.removeEventListener("pointermove", onMove); chart.container.removeEventListener("pointerleave", onLeave); };
+        }
+      }
+
+      function renderFvgTable() {
+        const tf = DATA.timeframes[activeTf];
+        document.getElementById("fvgTableTitle").textContent = `4. Active Fair Value Gaps — ${activeTf.toUpperCase()} (${tf.fvg_counts.active_bull} Bullish · ${tf.fvg_counts.active_bear} Bearish)`;
+        const rows = [...tf.active_fvgs].reverse();
+        document.getElementById("fvgTableBody").innerHTML = rows.length
+          ? rows.map((f) => `
+              <tr>
+                <td><span class="badge ${f.kind === "BULLISH" ? "BULL" : "BEAR"}">${f.kind}</span></td>
+                <td>${f.date}</td>
+                <td><strong>₹${fmt(f.low)} – ₹${fmt(f.high)}</strong></td>
+                <td>₹${fmt(f.mid)}</td>
+                <td>${f.size_pct}%</td>
+                <td><span class="badge ${f.status}">${f.status}${f.status === "PARTIAL" ? " (" + f.filled_pct + "%)" : ""}</span></td>
+              </tr>`).join("")
+          : `<tr><td colspan="6" class="muted">No active unfilled FVGs in the visible ${activeTf} window.</td></tr>`;
+      }
+
+      function renderContextAndFib() {
+        const b = DATA.market_context.benchmark, s = DATA.market_context.sector, sn = DATA.snapshot, d = DATA.timeframes.daily;
+        const cardHtml = (title, sym, px, chg, posture, extra) => {
+          const cls = posture === "BULLISH" || posture === "ABOVE_FAST_AND_SLOW_MA" ? "BULL" : (posture === "BEARISH" || posture === "BELOW_FAST_AND_SLOW_MA" ? "BEAR" : "MIXED");
+          return `<div class="subcard"><div style="display:flex;justify-content:space-between;align-items:center;"><strong>${title}</strong><span class="badge ${cls}">${cls}</span></div><div class="mono" style="font-size:17px;font-weight:800;">${px} <span style="font-size:12px;color:${chg >= 0 ? "var(--green)" : "var(--red)"};">${fmtSign(chg)}</span></div><div class="muted" style="font-size:12px;">${extra}</div></div>`;
+        };
+        document.getElementById("contextGrid").innerHTML =
+          cardHtml("Benchmark · Nifty 50", b.symbol, fmt(b.last), b.chg_pct || 0, b.posture, `EMA20 ${fmt(b.ema20)} · EMA50 ${fmt(b.ema50)} · RSI ${b.rsi14 ?? "—"}`) +
+          cardHtml("Sector · Nifty PSE", s.symbol, fmt(s.last), s.chg_pct || 0, s.posture, `EMA20 ${fmt(s.ema20)} · EMA50 ${fmt(s.ema50)} · RSI ${s.rsi14 ?? "—"}`) +
+          cardHtml("Stock · IREDA.NS", "IREDA.NS", `₹${fmt(sn.cmp)}`, sn.chg_pct, d.posture, `${sn.bullish_tfs_of_4}/4 TFs Bullish · Daily RSI ${sn.rsi14} · MACD Hist ${sn.macd_hist}`);
+
+        const vp = d.volume_profile;
+        document.getElementById("vpSummary").innerHTML =
+          `<strong>120-Session Volume Profile:</strong> POC (Fair Value) = <strong class="mono" style="color:var(--amber);">₹${fmt(vp.poc)}</strong> · Value Area = <strong class="mono">₹${fmt(vp.val)} – ₹${fmt(vp.vah)}</strong><br>` +
+          `<strong>Rally AVWAP (from ${d.avwap_low.anchor_date}):</strong> <strong class="mono" style="color:var(--accent);">₹${fmt(d.avwap_low.value)}</strong> (buyers' avg cost)`;
+
+        const fib = DATA.active_swing_fib;
+        document.getElementById("fibTableBody").innerHTML = fib.levels.map((lv) => {
+          const dist = ((lv.price / sn.cmp) - 1) * 100;
+          return `<tr><td><strong>${lv.ratio}</strong></td><td>₹${fmt(lv.price)}</td><td style="color:${dist >= 0 ? "var(--green)" : "var(--muted)"};">${dist >= 0 ? "+" : ""}${dist.toFixed(1)}%</td></tr>`;
+        }).join("");
+      }
+
+      function renderAll() {
+        const sn = DATA.snapshot;
+        document.getElementById("metaLine").textContent = `Updated ${DATA.updated_at_ist} · ${DATA.provider} · Latest NSE Bar: ${sn.last_date} · Market-Only`;
+        document.getElementById("livePriceBadge").innerHTML = `IREDA ₹${fmt(sn.cmp)} <span style="color:${sn.chg_pct >= 0 ? "var(--green)" : "var(--red)"};">(${fmtSign(sn.chg_pct)})</span>`;
+        renderTfCards();
+        renderChart();
+        renderFvgTable();
+        renderContextAndFib();
+      }
+
+      ["togFvgActive", "togFvgFilled", "togEma", "togBb", "togAvwap", "togFib", "togTl"].forEach((id) => {
+        document.getElementById(id).addEventListener("change", () => { if (DATA) renderChart(); });
+      });
+
+      async function loadData() {
+        const r = await fetch("./fvg_technicals_state.json?t=" + Date.now(), { cache: "no-store" });
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        DATA = await r.json();
+        renderAll();
+      }
+
+      document.getElementById("btnRefresh").addEventListener("click", async () => {
+        const btn = document.getElementById("btnRefresh");
+        btn.disabled = true; btn.textContent = "↻ Refreshing…";
+        try {
+          let tok = "";
+          try { tok = (localStorage.getItem(GH_TOKEN_KEY) || "").trim(); } catch (e) {}
+          if (tok) {
+            await fetch(`https://api.github.com/repos/${GH_REPO}/actions/workflows/${GH_WORKFLOW}/dispatches`, {
+              method: "POST", headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${tok}`, "Content-Type": "application/json" },
+              body: JSON.stringify({ ref: "main" }),
+            });
+          }
+          await loadData();
+        } finally {
+          btn.disabled = false; btn.textContent = "↻ Refresh Live";
+        }
+      });
+
+      loadData().catch((e) => { document.getElementById("metaLine").textContent = "Failed to load fvg_technicals_state.json: " + e.message; });
+    })();
+  </script>
+</body>
+</html>

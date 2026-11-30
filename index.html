@@ -1,198 +1,357 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Neutral Research Dashboard — Read-Only</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%230b1220'/><path d='M3 11l3-4 3 2 4-5' stroke='%2322d3ee' stroke-width='2' fill='none'/></svg>" />
-  <link rel="stylesheet" href="./styles.css" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <title>Market Analysis &amp; Swing Trading Command Hub — India &amp; US</title>
+  <script>
+    (function () {
+      try {
+        const s = localStorage.getItem("color-scheme");
+        if (s === "dark" || s === "light") document.querySelector('meta[name="color-scheme"]').content = s;
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    :root {
+      --bg: light-dark(#f8fafc, #0b1220);
+      --card: light-dark(#ffffff, #111827);
+      --card-2: light-dark(#f1f5f9, #1e293b);
+      --border: light-dark(#cbd5e1, #334155);
+      --fg: light-dark(#0f172a, #f8fafc);
+      --muted: light-dark(#475569, #94a3b8);
+      --accent: light-dark(#0284c7, #38bdf8);
+      --accent-ink: light-dark(#ffffff, #020617);
+      --green: light-dark(#15803d, #22c55e);
+      --amber: light-dark(#b45309, #f59e0b);
+      --red: light-dark(#b91c1c, #ef4444);
+      --purple: light-dark(#7e22ce, #c084fc);
+      --shadow: light-dark(0 1px 3px rgba(15, 23, 42, 0.08), 0 6px 24px rgba(0, 0, 0, 0.35));
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif; background: var(--bg); color: var(--fg); line-height: 1.5; font-size: 14px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+    .muted { color: var(--muted); }
+    .wrap { max-width: 1280px; margin: 0 auto; padding: 18px 18px 56px; display: flex; flex-direction: column; gap: 18px; }
+
+    .topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+    .brand h1 { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: -0.02em; }
+    .nav-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .btn { background: var(--card); color: var(--fg); border: 1px solid var(--border); border-radius: 8px; padding: 7px 13px; font-size: 12.5px; font-weight: 700; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; min-block-size: 34px; }
+    .btn:hover { border-color: var(--accent); color: var(--accent); }
+    .btn.cta { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+    .btn.cta:hover { filter: brightness(1.06); color: var(--accent-ink); }
+    .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    .hero-strip { background: var(--card); border: 1px solid var(--border); border-radius: 13px; padding: 16px 18px; box-shadow: var(--shadow); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
+    .section-label { font-size: 11.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 4px; }
+
+    .hub-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    @media (max-width: 860px) { .hub-grid { grid-template-columns: 1fr; } }
+
+    .hub-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 12px; position: relative; transition: border-color 150ms ease, transform 150ms ease; }
+    .hub-card:hover { border-color: var(--accent); }
+    .hub-card.featured { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
+    .hub-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+    .hub-title { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: -0.01em; }
+    .badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 800; border: 1px solid var(--border); white-space: nowrap; }
+    .badge.LIVE { color: var(--green); border-color: var(--green); background: color-mix(in srgb, var(--green) 12%, transparent); }
+    .badge.NEW { color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 13%, transparent); }
+    .badge.FIXED { color: var(--purple); border-color: var(--purple); background: color-mix(in srgb, var(--purple) 13%, transparent); }
+
+    .metric-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .m-box { background: var(--card-2); border: 1px solid var(--border); border-radius: 9px; padding: 8px 10px; }
+    .m-lbl { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 700; }
+    .m-val { font-size: 15px; font-weight: 800; margin-top: 2px; }
+
+    .tag-list { display: flex; flex-wrap: wrap; gap: 5px; }
+    .tag { font-size: 11px; padding: 2px 7px; border-radius: 5px; background: var(--card-2); border: 1px solid var(--border); color: var(--muted); font-weight: 600; }
+    .card-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-top: 10px; border-top: 1px solid var(--border); margin-top: auto; }
+
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 13px; padding: 16px 18px; box-shadow: var(--shadow); }
+    .matrix-table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 10px; }
+    .matrix-table th, .matrix-table td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    .matrix-table th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); background: var(--card-2); }
+  </style>
 </head>
 <body>
-  <header class="topbar">
-    <div class="topbar-main">
+  <div class="wrap">
+    <header class="topbar">
       <div class="brand">
-        <h1 id="instrumentTitle">Loading…</h1>
-        <span id="headerPriceChip" class="price-chip">—</span>
+        <h1>Market Analysis &amp; Swing Trading Command Hub</h1>
+        <div class="mono muted" style="font-size:11.5px;" id="hubMeta">Loading live telemetry across India D&amp;S, US D&amp;S, IREDA FVG Lab &amp; Macro Cockpit…</div>
       </div>
-      <div class="status-pills">
-        <span id="runStatusBadge" class="badge badge-unavailable">LOADING</span>
-        <span id="freshnessBadge" class="badge badge-unavailable">—</span>
-        <span class="readonly-pill">READ-ONLY RESEARCH · NO EXECUTION</span>
+      <div class="nav-actions">
+        <button type="button" class="btn" id="btnReloadAll">↻ Reload All Feeds</button>
+        <a class="btn" target="_blank" rel="noopener" href="https://github.com/akashmdbuda-droid/ireda-astra-review/actions/workflows/daily_cockpit.yml">GitHub Actions ↗</a>
+        <button type="button" class="btn" id="btnTheme" aria-label="Toggle color scheme">Theme</button>
       </div>
-    </div>
-    <div class="topbar-sub">
-      <div class="run-meta-strip" id="runMetaStrip">
-        <span>Run: —</span>
-        <span>Hash: —</span>
-      </div>
-      <nav class="jump-nav" aria-label="Dashboard sections">
-        <a href="#executiveOverviewPanel">Overview</a>
-        <a href="#tfMatrixPanel">Timeframes</a>
-        <a href="#chartPanel">Chart</a>
-        <a href="#scenariosPanel">Scenarios</a>
-        <a href="#forecastsPanel">Forecasts</a>
-        <a href="#positionPanel">Position</a>
-        <a href="#alertsPanel">Alerts</a>
-        <a href="#performancePanel">Performance</a>
-        <a href="#evidenceHealthPanel">Health</a>
-        <a href="./review.html">Astra Bundle</a>
-        <a href="./cockpit.html">Daily Cockpit</a>
-        <a href="./scanner.html">D&amp;S Swing Scanner</a>
-      </nav>
-    </div>
-  </header>
+    </header>
 
-  <main class="container">
-    <div id="globalHealthBanner" class="alert-banner warn" role="status">
-      Loading validated run state from /api/state…
-    </div>
-
-    <!-- Executive Above-The-Fold Snapshot -->
-    <section class="panel" id="executiveOverviewPanel">
-      <div class="panel-header">
-        <h2 class="panel-title">Executive Market Snapshot</h2>
-        <span class="muted mono" id="heroObservedMeta">—</span>
+    <section class="hero-strip">
+      <div>
+        <div class="section-label">Structured Multi-Market Analysis Suite · 100% Sanitized Market-Only Data</div>
+        <div style="font-size:14.5px;font-weight:600;">Each analysis method is cleanly separated into its own live, auto-refreshing workspace — pick a market &amp; methodology below.</div>
       </div>
-      <div class="hero-grid" id="heroOverviewGrid"></div>
+      <div class="nav-actions">
+        <a class="btn cta" href="./scanner.html">🇮🇳 Open India D&amp;S Hub →</a>
+        <a class="btn" href="./us_scanner.html">🇺🇸 Open US Stocks D&amp;S →</a>
+      </div>
     </section>
 
-    <!-- 5-Timeframe Structural Alignment Matrix -->
-    <section class="panel" id="tfMatrixPanel">
-      <div class="panel-header">
-        <h2 class="panel-title">Multi-Timeframe Alignment (Monthly · Weekly · Daily · 60-Min · 15-Min)</h2>
-        <span class="muted">Tap any timeframe to inspect its chart</span>
-      </div>
-      <div id="tfMatrixCards" class="tf-matrix-grid"></div>
-    </section>
+    <!-- 4-MODULE STRUCTURED COMMAND GRID -->
+    <main class="hub-grid" aria-label="Analysis workbenches">
 
-    <!-- 3. Interactive Candlesticks -->
-    <section class="panel" id="chartPanel">
-      <div class="panel-header">
-        <h2 class="panel-title">3. Interactive Multi-Timeframe Candlesticks</h2>
-        <div id="chartBarMeta" class="mono muted">—</div>
-      </div>
-      <div class="chart-toolbar">
-        <div class="toolbar-group">
-          <div class="tf-tabs" id="tfTabs" role="tablist" aria-label="Chart timeframe">
-            <button type="button" class="tf-btn" data-tf="monthly">Monthly</button>
-            <button type="button" class="tf-btn" data-tf="weekly">Weekly</button>
-            <button type="button" class="tf-btn active" data-tf="daily">Daily</button>
-            <button type="button" class="tf-btn" data-tf="60m">60-Min</button>
-            <button type="button" class="tf-btn" data-tf="15m">15-Min</button>
+      <!-- MODULE 1: INDIA DEMAND & SUPPLY (UNTOUCHED CORE) -->
+      <article class="hub-card featured">
+        <div class="hub-head">
+          <div>
+            <div class="section-label">Module 1 · 🇮🇳 India Equities (NSE) · Price Action</div>
+            <h2 class="hub-title">India Demand &amp; Supply Swing Hub</h2>
           </div>
-          <div class="tf-tabs" id="zoomTabs" role="group" aria-label="Visible candle window">
-            <button type="button" class="zoom-btn" data-bars="45">45</button>
-            <button type="button" class="zoom-btn active" data-bars="90">90</button>
-            <button type="button" class="zoom-btn" data-bars="0">All</button>
+          <span class="badge LIVE">LIVE · CORE</span>
+        </div>
+        <p class="muted" style="margin:0;font-size:13px;">
+          Top-down 6-timeframe (<strong>Y → H → Q → M → W → D</strong>) Ankur Agarwal Demand &amp; Supply scanner across <strong>59 NSE stocks</strong> (Nifty 50 + IREDA &amp; Power basket), complete with Beginner Clean Mode, <strong>IREDA Closing-Milestone &amp; What-If Simulator</strong>, 4-year backtest, and auto-graded ledger.
+        </p>
+        <div class="metric-row mono">
+          <div class="m-box"><div class="m-lbl">IREDA Live</div><div class="m-val" id="inIredaPx">—</div></div>
+          <div class="m-box"><div class="m-lbl">Tier 1 Actionable</div><div class="m-val" id="inAct" style="color:var(--green);">—</div></div>
+          <div class="m-box"><div class="m-lbl">4Y Backtest (5/2)</div><div class="m-val" id="inBt" style="color:var(--amber);">—</div></div>
+        </div>
+        <div class="tag-list">
+          <span class="tag">6-TF Anchored Boxes</span>
+          <span class="tag">Beginner &amp; Pro Modes</span>
+          <span class="tag">Closing-Milestone Engine</span>
+          <span class="tag">Nifty 50 + IREDA</span>
+        </div>
+        <div class="card-foot">
+          <span class="mono muted" style="font-size:11px;" id="inUpdated">Updated: —</span>
+          <a class="btn cta" href="./scanner.html">Open India D&amp;S Hub →</a>
+        </div>
+      </article>
+
+      <!-- MODULE 2: US STOCKS DEMAND & SUPPLY (NEW SEPARATE SECTION) -->
+      <article class="hub-card featured">
+        <div class="hub-head">
+          <div>
+            <div class="section-label">Module 2 · 🇺🇸 US Equities (NASDAQ / NYSE) · Price Action</div>
+            <h2 class="hub-title">US Stocks Demand &amp; Supply Swing Hub</h2>
           </div>
+          <span class="badge NEW">NEW · USD ($)</span>
         </div>
-        <div class="overlay-toggles">
-          <label class="toggle-pill"><input type="checkbox" id="togEma" checked /> EMAs/SMAs</label>
-          <label class="toggle-pill"><input type="checkbox" id="togBb" /> Bollinger</label>
-          <label class="toggle-pill"><input type="checkbox" id="togFvgActive" checked /> Active FVGs</label>
-          <label class="toggle-pill"><input type="checkbox" id="togFvgFilled" /> Filled FVGs</label>
-          <label class="toggle-pill"><input type="checkbox" id="togGeom" checked /> Trendlines</label>
-          <label class="toggle-pill"><input type="checkbox" id="togFib" checked /> Fib</label>
-          <label class="toggle-pill"><input type="checkbox" id="togAvwap" checked /> AVWAP/POC</label>
+        <p class="muted" style="margin:0;font-size:13px;">
+          Dedicated separate US swing scanner covering <strong>30 high-liquidity American leaders</strong> (<strong>NVDA, MU, AAPL, GOOGL, MSFT, AMZN, META, TSM, AMD, TSLA, PLTR, QQQ, SPY</strong>) in USD <code>$</code> with 6-TF TradeTiger charts, <code>+</code> price crosshair, US Sector Sync, 4Y walk-forward backtest, and USD position sizer.
+        </p>
+        <div class="metric-row mono">
+          <div class="m-box"><div class="m-lbl">NVDA / MU Live</div><div class="m-val" id="usSpot">—</div></div>
+          <div class="m-box"><div class="m-lbl">Tier 1 Actionable</div><div class="m-val" id="usAct" style="color:var(--green);">—</div></div>
+          <div class="m-box"><div class="m-lbl">US 4Y Backtest</div><div class="m-val" id="usBt" style="color:var(--amber);">—</div></div>
         </div>
-      </div>
-      <div id="chartInspectBar" class="inspect-bar mono muted">
-        Tap or move across the chart to inspect candle OHLCV, EMAs, and RSI.
-      </div>
-      <div class="chart-wrap">
-        <canvas id="candleCanvas" aria-label="Interactive candlestick chart"></canvas>
-      </div>
-      <details id="chartDetails">
-        <summary>Technical Details: AVWAP, Fibonacci, Volume Profile, FVGs &amp; Formulas</summary>
-        <div id="chartDetailsBody"></div>
-      </details>
-    </section>
+        <div class="tag-list">
+          <span class="tag">AI &amp; Semiconductors</span>
+          <span class="tag">Mag 7 &amp; Big Tech</span>
+          <span class="tag">USD ($) Sizer</span>
+          <span class="tag">6-TF Quick Charts</span>
+        </div>
+        <div class="card-foot">
+          <span class="mono muted" style="font-size:11px;" id="usUpdated">Updated: —</span>
+          <a class="btn cta" href="./us_scanner.html">Open US Stocks Hub →</a>
+        </div>
+      </article>
 
-    <!-- 2. Market Overview -->
-    <section class="panel" id="marketOverviewPanel">
-      <div class="panel-header">
-        <h2 class="panel-title">2. Market Overview (Benchmark · Sector · Stock Separate)</h2>
-        <span class="muted">Single stock never establishes benchmark or sector direction</span>
-      </div>
-      <div class="grid-3" id="marketOverviewGrid"></div>
-    </section>
-
-    <!-- 4. Scenario Cards & 5. Forecast Panel -->
-    <div class="grid-2">
-      <section class="panel" id="scenariosPanel">
-        <div class="panel-header">
-          <h2 class="panel-title">4. Horizon-Separated Scenarios</h2>
-          <span class="muted">Confirmation · Invalidation · Expiry · Delta</span>
-        </div>
-        <div id="scenariosContainer"></div>
-      </section>
-
-      <section class="panel" id="forecastsPanel">
-        <div class="panel-header">
-          <h2 class="panel-title">5. Forecast Horizons (1 / 5 / 20 Sessions)</h2>
-          <span id="forecastOverallBadge" class="badge badge-unavailable">UNAVAILABLE</span>
-        </div>
-        <div id="forecastsContainer"></div>
-      </section>
-    </div>
-
-    <!-- 6. Position Exposure & 7. Alert Timeline -->
-    <div class="grid-2">
-      <section class="panel" id="positionPanel">
-        <div class="panel-header">
-          <h2 class="panel-title">6. Position Exposure &amp; User Downside Scenarios</h2>
-          <span id="holdingsBadge" class="badge badge-unavailable">UNAVAILABLE</span>
-        </div>
-        <div id="positionSummary"></div>
-        <div class="subcard stress-box">
-          <div class="kv-label">Configurable Downside Stress Calculator (Client-Side Only)</div>
-          <p class="muted stress-note">
-            Max tolerable loss is never invented or pre-set. Enter a shock % or target price to model marked impact:
-          </p>
-          <div class="stress-controls">
-            <label class="visually-hidden" for="shockPctInput">Shock percent</label>
-            <input type="number" id="shockPctInput" step="0.5" placeholder="Shock % (e.g. -5)" />
-            <label class="visually-hidden" for="targetPriceInput">Hypothetical price</label>
-            <input type="number" id="targetPriceInput" step="0.05" placeholder="Or Price (e.g. 110)" />
-            <button type="button" id="addDownsideBtn" class="btn-secondary">Compute</button>
-            <button type="button" id="clearDownsideBtn" class="btn-ghost">Clear</button>
+      <!-- MODULE 3: IREDA FVG, AVWAP, FIBONACCI & TECHNICAL LAB (FIXED & LIVE) -->
+      <article class="hub-card">
+        <div class="hub-head">
+          <div>
+            <div class="section-label">Module 3 · 🇮🇳 IREDA Technical Structure · ICT / Quantitative</div>
+            <h2 class="hub-title">IREDA FVG, AVWAP, Fibonacci &amp; Indicators Lab</h2>
           </div>
-          <div id="downsideResults"></div>
+          <span class="badge FIXED">FIXED &amp; LIVE</span>
         </div>
-      </section>
-
-      <section class="panel" id="alertsPanel">
-        <div class="panel-header">
-          <h2 class="panel-title">7. Deduplicated Alert Timeline</h2>
-          <span id="alertsMeta" class="mono muted">—</span>
+        <p class="muted" style="margin:0;font-size:13px;">
+          Replaces the old frozen Nov 13 Astra dashboard with a <strong>live, auto-refreshing 5-timeframe technical engine</strong> (Monthly · Weekly · Daily · 60-Min · 15-Min): tracks active &amp; filled <strong>Fair Value Gaps (FVGs)</strong>, <strong>Anchored VWAP</strong>, <strong>Volume Profile POC</strong>, <strong>Fibonacci</strong>, <strong>Bollinger Bands</strong>, <strong>RSI/MACD</strong>, and Nifty/PSE context.
+        </p>
+        <div class="metric-row mono">
+          <div class="m-box"><div class="m-lbl">Daily Active FVGs</div><div class="m-val" id="fvgCounts">—</div></div>
+          <div class="m-box"><div class="m-lbl">Rally AVWAP / POC</div><div class="m-val" id="fvgAvwap">—</div></div>
+          <div class="m-box"><div class="m-lbl">Daily RSI (14)</div><div class="m-val" id="fvgRsi">—</div></div>
         </div>
-        <div id="alertsContainer"></div>
-      </section>
-    </div>
+        <div class="tag-list">
+          <span class="tag">Active &amp; Filled FVGs</span>
+          <span class="tag">AVWAP &amp; POC</span>
+          <span class="tag">Fibonacci &amp; Bollinger</span>
+          <span class="tag">60m &amp; 15m Intraday</span>
+        </div>
+        <div class="card-foot">
+          <span class="mono muted" style="font-size:11px;" id="fvgUpdated">Updated: —</span>
+          <a class="btn" href="./fvg_lab.html">Open FVG &amp; AVWAP Lab →</a>
+        </div>
+      </article>
 
-    <!-- 8. Performance Panel -->
-    <section class="panel" id="performancePanel">
-      <div class="panel-header">
-        <h2 class="panel-title">8. Paper Research Performance vs. Baselines (After Costs)</h2>
-        <span id="perfStatusBadge" class="badge badge-unavailable">UNAVAILABLE</span>
+      <!-- MODULE 4: IREDA DAILY MACRO COCKPIT -->
+      <article class="hub-card">
+        <div class="hub-head">
+          <div>
+            <div class="section-label">Module 4 · 🌍 Global Macro &amp; Risk Seatbelt</div>
+            <h2 class="hub-title">IREDA Daily Macro Traffic-Light Cockpit</h2>
+          </div>
+          <span class="badge LIVE">LIVE · AUTO</span>
+        </div>
+        <p class="muted" style="margin:0;font-size:13px;">
+          Tracks the <strong>5 leading macro drivers</strong> that move Indian power-finance stocks 2–5 sessions ahead: <strong>Brent Oil</strong>, <strong>US 10Y</strong>, <strong>India 10Y</strong>, <strong>USD/INR</strong>, and <strong>Nifty 50</strong>, plus synchronized multi-pane charts, auto-graded daily predictions, and a private browser-local P&amp;L calculator.
+        </p>
+        <div class="metric-row mono">
+          <div class="m-box"><div class="m-lbl">Macro Verdict</div><div class="m-val" id="macVerdict">—</div></div>
+          <div class="m-box"><div class="m-lbl">Red Lights</div><div class="m-val" id="macReds">—</div></div>
+          <div class="m-box"><div class="m-lbl">Macro Score</div><div class="m-val" id="macScore">—</div></div>
+        </div>
+        <div class="tag-list">
+          <span class="tag">5 Macro Traffic Lights</span>
+          <span class="tag">Brent · Yields · FX</span>
+          <span class="tag">Trendline Drawer</span>
+          <span class="tag">Private Local P&amp;L</span>
+        </div>
+        <div class="card-foot">
+          <span class="mono muted" style="font-size:11px;" id="macUpdated">Updated: —</span>
+          <a class="btn" href="./cockpit.html">Open Macro Cockpit →</a>
+        </div>
+      </article>
+
+    </main>
+
+    <!-- STRUCTURED METHODOLOGY GUIDE TABLE -->
+    <section class="card">
+      <div class="section-label">How All 4 Analysis Frameworks Work Together (No Confusion, Zero Overlap)</div>
+      <div style="overflow-x:auto;">
+        <table class="matrix-table">
+          <thead>
+            <tr>
+              <th>Analysis Type</th>
+              <th>Primary Question It Answers</th>
+              <th>Core Indicators / Signals</th>
+              <th>Market &amp; Refresh</th>
+              <th>Workspace</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>1. India Demand &amp; Supply</strong></td>
+              <td><em>"Where are institutional buy zones, proper profit exits, and closing milestones for IREDA &amp; Nifty 50?"</em></td>
+              <td>6-TF Base→ERC Zones, 1-Red in Rally, Tested=Garbage filter, Closing-Milestone &amp; What-If Simulator</td>
+              <td class="mono">🇮🇳 NSE · 5x/day</td>
+              <td><a href="./scanner.html" style="color:var(--accent);font-weight:700;">scanner.html</a></td>
+            </tr>
+            <tr>
+              <td><strong>2. US Stocks Demand &amp; Supply</strong></td>
+              <td><em>"Which US leaders (NVDA, MU, AAPL, GOOGL, etc.) are pulling back into fresh HTF buy zones?"</em></td>
+              <td>Same 6-TF TradeTiger D&amp;S engine in USD <code>$</code>, US Sector Sync, 4Y US Backtest, USD Risk Sizer</td>
+              <td class="mono">🇺🇸 US · 5x/day</td>
+              <td><a href="./us_scanner.html" style="color:var(--accent);font-weight:700;">us_scanner.html</a></td>
+            </tr>
+            <tr>
+              <td><strong>3. IREDA FVG &amp; Technicals</strong></td>
+              <td><em>"Where are unfilled intraday/daily Fair Value Gaps, buyers' AVWAP cost, POC, and Fib retracements?"</em></td>
+              <td>Bullish/Bearish FVGs (Active vs Filled), Anchored VWAP, 120d Volume Profile POC, Fib, BB, RSI/MACD</td>
+              <td class="mono">🇮🇳 NSE · 5x/day</td>
+              <td><a href="./fvg_lab.html" style="color:var(--accent);font-weight:700;">fvg_lab.html</a></td>
+            </tr>
+            <tr>
+              <td><strong>4. Global Macro Cockpit</strong></td>
+              <td><em>"Is the macro wind (Oil, Bond Yields, Rupee, Nifty) safe to hold swings or time to tighten stops?"</em></td>
+              <td>5 Traffic Lights (0–1 Red = Ride, 2 = Arm Stop, 3+ = Exit), Synchronized Timeline, Auto-Graded Ledger</td>
+              <td class="mono">🌍 Global · 5x/day</td>
+              <td><a href="./cockpit.html" style="color:var(--accent);font-weight:700;">cockpit.html</a></td>
+            </tr>
+          </tbody>
+        </table>
       </div>
-      <div id="performanceContainer"></div>
     </section>
 
-    <!-- 1. Evidence Health & Provenance Audit -->
-    <section class="panel" id="evidenceHealthPanel">
-      <div class="panel-header">
-        <h2 class="panel-title">1. Evidence Health &amp; Provenance</h2>
-        <span class="mono muted" id="evidenceUpdateMeta"></span>
-      </div>
-      <div class="grid-4" id="evidenceHealthGrid"></div>
-      <details id="evidenceDetails">
-        <summary>Quality Checks Breakdown, Provisional Periods, Missing Inputs &amp; Hashes</summary>
-        <div id="evidenceDetailsBody"></div>
-      </details>
-    </section>
-  </main>
+    <footer class="muted" style="font-size:11.5px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;padding-top:4px;">
+      <span>Educational &amp; quantitative research hub · Automated via GitHub Actions · Zero personal holdings stored in repository.</span>
+      <a href="./review.html" style="color:var(--muted);">Legacy Nov 13 Astra Archive (review.html)</a>
+    </footer>
+  </div>
 
-  <script src="./app.js"></script>
+  <script>
+    (function () {
+      const colorMeta = document.querySelector('meta[name="color-scheme"]');
+      const getSys = () => window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      const getScheme = () => (colorMeta.content === "dark" || colorMeta.content === "light") ? colorMeta.content : getSys();
+      function syncThemeBtn() { document.getElementById("btnTheme").textContent = getScheme() === "dark" ? "☀ Light" : "☾ Dark"; }
+      document.getElementById("btnTheme").addEventListener("click", () => {
+        const target = getScheme() === "dark" ? "light" : "dark";
+        try {
+          if (target === getSys()) { localStorage.removeItem("color-scheme"); colorMeta.content = "light dark"; }
+          else { localStorage.setItem("color-scheme", target); colorMeta.content = target; }
+        } catch (e) { colorMeta.content = target; }
+        syncThemeBtn();
+      });
+      syncThemeBtn();
+
+      async function loadJson(path) {
+        const r = await fetch(`${path}?t=${Date.now()}`, { cache: "no-store" });
+        if (!r.ok) throw new Error(path + " HTTP " + r.status);
+        return await r.json();
+      }
+
+      async function loadAll() {
+        const tsParts = [];
+        // 1. India D&S
+        try {
+          const d = await loadJson("./demand_supply_state.json");
+          const ir = d.stocks.find((s) => s.symbol === "IREDA");
+          const cap = d.backtest.portfolio_capped.max5_sec2;
+          document.getElementById("inIredaPx").textContent = ir ? `₹${ir.cmp.toFixed(2)}` : "—";
+          document.getElementById("inAct").textContent = `${d.summary.actionable_now} / ${d.summary.total_scanned}`;
+          document.getElementById("inBt").textContent = `PF ${cap.profit_factor} (+${cap.expectancy_r}R)`;
+          document.getElementById("inUpdated").textContent = `Updated: ${d.updated_at_ist}`;
+          tsParts.push(`India D&S ✓`);
+        } catch (e) { document.getElementById("inUpdated").textContent = "Load failed"; }
+
+        // 2. US D&S
+        try {
+          const u = await loadJson("./us_demand_supply_state.json");
+          const nv = u.stocks.find((s) => s.symbol === "NVDA");
+          const mu = u.stocks.find((s) => s.symbol === "MU");
+          const ov = u.backtest.overall;
+          document.getElementById("usSpot").textContent = nv && mu ? `$${Math.round(nv.cmp)} / $${Math.round(mu.cmp)}` : "—";
+          document.getElementById("usAct").textContent = `${u.summary.actionable_now} / ${u.summary.total_scanned}`;
+          document.getElementById("usBt").textContent = `PF ${ov.profit_factor} (+${ov.expectancy_r}R)`;
+          document.getElementById("usUpdated").textContent = `Updated: ${u.updated_at_ist}`;
+          tsParts.push(`US D&S ✓`);
+        } catch (e) { document.getElementById("usUpdated").textContent = "Load failed"; }
+
+        // 3. IREDA FVG & AVWAP Lab
+        try {
+          const f = await loadJson("./fvg_technicals_state.json");
+          const sn = f.snapshot;
+          document.getElementById("fvgCounts").innerHTML = `<span style="color:var(--green)">${sn.active_bull_fvgs_d}B</span> / <span style="color:var(--red)">${sn.active_bear_fvgs_d}S</span>`;
+          document.getElementById("fvgAvwap").textContent = `₹${sn.avwap_rally_low} / ₹${sn.poc_120d}`;
+          document.getElementById("fvgRsi").textContent = `${sn.rsi14 ?? "—"}`;
+          document.getElementById("fvgUpdated").textContent = `Updated: ${f.updated_at_ist} (Bar ${sn.last_date})`;
+          tsParts.push(`FVG Lab ✓`);
+        } catch (e) { document.getElementById("fvgUpdated").textContent = "Load failed"; }
+
+        // 4. Macro Cockpit
+        try {
+          const c = await loadJson("./cockpit_state.json");
+          const sig = c.signal || {};
+          document.getElementById("macVerdict").textContent = sig.label ? sig.label.replace(" TREND", "") : "—";
+          document.getElementById("macReds").textContent = `${c.red_lights ?? "—"} / 5`;
+          document.getElementById("macScore").textContent = `${c.macro_score ?? "—"}/10`;
+          document.getElementById("macUpdated").textContent = `Updated: ${c.updated_at_ist}`;
+          tsParts.push(`Macro ✓`);
+        } catch (e) { document.getElementById("macUpdated").textContent = "Load failed"; }
+
+        document.getElementById("hubMeta").textContent = `All 4 Live Analysis Modules Ready · ${tsParts.join(" · ")}`;
+      }
+
+      document.getElementById("btnReloadAll").addEventListener("click", loadAll);
+      loadAll();
+    })();
+  </script>
 </body>
 </html>

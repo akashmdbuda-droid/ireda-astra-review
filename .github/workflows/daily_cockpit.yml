@@ -43,11 +43,17 @@ jobs:
       - name: Run Nifty 50 & IREDA Demand/Supply swing scanner
         run: python3 scripts/demand_supply_scanner.py
 
+      - name: Run US Stocks Demand/Supply swing scanner
+        run: python3 scripts/us_demand_supply_scanner.py
+
+      - name: Run live IREDA FVG, AVWAP & Fibonacci technicals update
+        run: python3 scripts/fvg_technicals_update.py
+
       - name: Commit and push updated cockpit state
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add cockpit_state.json daily_ledger.jsonl daily_history.jsonl demand_supply_state.json swing_ledger.jsonl
+          git add cockpit_state.json daily_ledger.jsonl daily_history.jsonl demand_supply_state.json swing_ledger.jsonl us_demand_supply_state.json us_swing_ledger.jsonl fvg_technicals_state.json
           if git diff --staged --quiet; then
             echo "No state changes to commit."
             exit 0

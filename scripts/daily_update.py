@@ -227,16 +227,45 @@ def fetch_yahoo(symbol: str, rng: str, interval: str, retries: int = 3) -> list[
             with urllib.request.urlopen(req, timeout=15) as resp:
                 payload = json.loads(resp.read().decode("utf-8"))
             res = payload["chart"]["result"][0]
+            meta = res.get("meta") or {}
+            exch_tz = dt.timezone(dt.timedelta(seconds=int(meta.get("gmtoffset") or 0)))
             ts = res.get("timestamp") or []
             q = res["indicators"]["quote"][0]
+            meta_px = meta.get("regularMarketPrice")
+            meta_hi = meta.get("regularMarketDayHigh")
+            meta_lo = meta.get("regularMarketDayLow")
+            meta_vol = meta.get("regularMarketVolume")
+            meta_t = meta.get("regularMarketTime")
+            meta_d = dt.datetime.fromtimestamp(meta_t, exch_tz).strftime("%Y-%m-%d") if meta_t else None
+
             bars: list[dict[str, Any]] = []
+            n_ts = len(ts)
             for i, t in enumerate(ts):
                 o, h, l, c = q["open"][i], q["high"][i], q["low"][i], q["close"][i]
                 v = (q.get("volume") or [0] * len(ts))[i]
+                d_str = dt.datetime.fromtimestamp(t, exch_tz if interval == "1d" else dt.timezone.utc).strftime("%Y-%m-%d")
+                if interval == "1d" and i == n_ts - 1 and c is None and meta_px and meta_d == d_str:
+                    c = meta_px
+                    o = o if o is not None else c
+                    h = h if h is not None else (meta_hi or c)
+                    l = l if l is not None else (meta_lo or c)
+                    v = v or meta_vol or 0
                 if None in (o, h, l, c):
                     continue
-                d_str = dt.datetime.fromtimestamp(t, dt.timezone.utc).strftime("%Y-%m-%d")
-                bars.append({"d": d_str, "o": float(o), "h": float(h), "l": float(l), "c": float(c), "v": int(v or 0)})
+                o, h, l, c = float(o), float(h), float(l), float(c)
+                bars.append({"d": d_str, "o": o, "h": max(h, o, c), "l": min(l, o, c), "c": c, "v": int(v or 0)})
+            if interval == "1d" and bars and meta_px and meta_d and float(meta_px) > 0:
+                mp = float(meta_px)
+                mh = float(meta_hi) if meta_hi and float(meta_hi) > 0 else mp
+                ml = float(meta_lo) if meta_lo and float(meta_lo) > 0 else mp
+                mv = int(meta_vol or 0)
+                if meta_d > bars[-1]["d"]:
+                    bars.append({"d": meta_d, "o": mp, "h": max(mh, mp), "l": min(ml, mp), "c": mp, "v": mv})
+                elif meta_d == bars[-1]["d"]:
+                    bars[-1]["c"] = mp
+                    bars[-1]["h"] = max(bars[-1]["h"], mh, mp)
+                    bars[-1]["l"] = min(bars[-1]["l"], ml, mp)
+                    bars[-1]["v"] = max(bars[-1]["v"], mv)
             if not bars:
                 raise ValueError(f"Empty bars for {symbol} {interval}")
             return bars

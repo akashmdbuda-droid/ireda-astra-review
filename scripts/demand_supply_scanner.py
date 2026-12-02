@@ -130,12 +130,35 @@ def fetch_yahoo(symbol: str, rng: str, interval: str, retries: int = 3) -> list[
             if chart.get("error"):
                 raise ValueError(str(chart["error"]))
             res = chart["result"][0]
+            meta = res.get("meta") or {}
+            exch_tz = dt.timezone(dt.timedelta(seconds=int(meta.get("gmtoffset") or 19800)))
             ts = res.get("timestamp") or []
             q = res["indicators"]["quote"][0]
             vols = q.get("volume") or [0] * len(ts)
+            meta_px = meta.get("regularMarketPrice")
+            meta_hi = meta.get("regularMarketDayHigh")
+            meta_lo = meta.get("regularMarketDayLow")
+            meta_vol = meta.get("regularMarketVolume")
+            meta_t = meta.get("regularMarketTime")
+            meta_d = dt.datetime.fromtimestamp(meta_t, exch_tz).strftime("%Y-%m-%d") if meta_t else None
+
             bars: list[dict[str, Any]] = []
+            n_ts = len(ts)
             for i, t in enumerate(ts):
                 o, h, l, c = q["open"][i], q["high"][i], q["low"][i], q["close"][i]
+                v_i = vols[i]
+                d_str = dt.datetime.fromtimestamp(t, exch_tz).strftime("%Y-%m-%d")
+                # Heal Yahoo's live/post-close cache lag where the latest daily bar has C=None while meta holds regularMarketPrice
+                if interval == "1d" and i == n_ts - 1 and c is None and meta_px and meta_d == d_str:
+                    c = meta_px
+                    if o is None:
+                        o = c
+                    if h is None:
+                        h = meta_hi if meta_hi else c
+                    if l is None:
+                        l = meta_lo if meta_lo else c
+                    if not v_i and meta_vol:
+                        v_i = meta_vol
                 if None in (o, h, l, c):
                     continue
                 o, h, l, c = float(o), float(h), float(l), float(c)
@@ -144,15 +167,34 @@ def fetch_yahoo(symbol: str, rng: str, interval: str, retries: int = 3) -> list[
                 bhi, blo = max(o, c), min(o, c)
                 h = max(h, bhi)
                 l = min(l, blo)
-                d_str = dt.datetime.fromtimestamp(t, IST).strftime("%Y-%m-%d")
                 bars.append({
                     "d": d_str,
                     "o": round(o, 2),
                     "h": round(h, 2),
                     "l": round(l, 2),
                     "c": round(c, 2),
-                    "v": int(vols[i] or 0),
+                    "v": int(v_i or 0),
                 })
+            # Belt-and-suspenders: if Yahoo omitted today's session from `ts` entirely, append from `meta`
+            if interval == "1d" and bars and meta_px and meta_d and float(meta_px) > 0:
+                mp = float(meta_px)
+                mh = float(meta_hi) if meta_hi and float(meta_hi) > 0 else mp
+                ml = float(meta_lo) if meta_lo and float(meta_lo) > 0 else mp
+                mv = int(meta_vol or 0)
+                if meta_d > bars[-1]["d"]:
+                    bars.append({
+                        "d": meta_d,
+                        "o": round(mp, 2),
+                        "h": round(max(mh, mp), 2),
+                        "l": round(min(ml, mp), 2),
+                        "c": round(mp, 2),
+                        "v": mv,
+                    })
+                elif meta_d == bars[-1]["d"]:
+                    bars[-1]["c"] = round(mp, 2)
+                    bars[-1]["h"] = round(max(bars[-1]["h"], mh, mp), 2)
+                    bars[-1]["l"] = round(min(bars[-1]["l"], ml, mp), 2)
+                    bars[-1]["v"] = max(bars[-1]["v"], mv)
             # Deduplicate by date preserving latest bar
             dedup: dict[str, dict[str, Any]] = {}
             for b in bars:

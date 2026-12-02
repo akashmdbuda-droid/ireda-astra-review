@@ -34,26 +34,54 @@ def fetch_yahoo(symbol: str, range_str: str, interval: str) -> list[dict[str, An
     with urllib.request.urlopen(req, timeout=20) as resp:
         raw = json.loads(resp.read().decode("utf-8"))
     res = raw["chart"]["result"][0]
+    meta = res.get("meta") or {}
+    exch_tz = dt.timezone(dt.timedelta(seconds=int(meta.get("gmtoffset") or 19800)))
     ts_list = res.get("timestamp") or []
     q = res["indicators"]["quote"][0]
     opens, highs, lows, closes, vols = q["open"], q["high"], q["low"], q["close"], q["volume"]
     is_intraday = interval.endswith("m") or interval.endswith("h")
+    meta_px = meta.get("regularMarketPrice")
+    meta_hi = meta.get("regularMarketDayHigh")
+    meta_lo = meta.get("regularMarketDayLow")
+    meta_vol = meta.get("regularMarketVolume")
+    meta_t = meta.get("regularMarketTime")
+    meta_d = dt.datetime.fromtimestamp(meta_t, exch_tz).strftime("%Y-%m-%d") if meta_t else None
 
     bars: list[dict[str, Any]] = []
-    for ts, o, h, l, c, v in zip(ts_list, opens, highs, lows, closes, vols):
-        if None in (o, h, l, c) or o <= 0 or h <= 0 or l <= 0 or c <= 0:
-            continue
+    n_ts = len(ts_list)
+    for i, (ts, o, h, l, c, v) in enumerate(zip(ts_list, opens, highs, lows, closes, vols)):
         t_ist = dt.datetime.fromtimestamp(ts, tz=dt.timezone.utc).astimezone(IST)
         lbl = t_ist.strftime("%Y-%m-%d %H:%M") if is_intraday else t_ist.strftime("%Y-%m-%d")
+        if interval == "1d" and i == n_ts - 1 and c is None and meta_px and meta_d == lbl:
+            c = meta_px
+            o = o if o is not None else c
+            h = h if h is not None else (meta_hi or c)
+            l = l if l is not None else (meta_lo or c)
+            v = v or meta_vol or 0
+        if None in (o, h, l, c) or o <= 0 or h <= 0 or l <= 0 or c <= 0:
+            continue
+        o_f, h_f, l_f, c_f = float(o), float(h), float(l), float(c)
         bars.append({
             "t": int(ts) * 1000,
             "d": lbl,
-            "o": round(float(o), 2),
-            "h": round(float(h), 2),
-            "l": round(float(l), 2),
-            "c": round(float(c), 2),
+            "o": round(o_f, 2),
+            "h": round(max(h_f, o_f, c_f), 2),
+            "l": round(min(l_f, o_f, c_f), 2),
+            "c": round(c_f, 2),
             "v": int(v or 0),
         })
+    if interval == "1d" and bars and meta_px and meta_d and float(meta_px) > 0:
+        mp = float(meta_px)
+        mh = float(meta_hi) if meta_hi and float(meta_hi) > 0 else mp
+        ml = float(meta_lo) if meta_lo and float(meta_lo) > 0 else mp
+        mv = int(meta_vol or 0)
+        if meta_d > bars[-1]["d"]:
+            bars.append({"t": int(meta_t) * 1000, "d": meta_d, "o": round(mp, 2), "h": round(max(mh, mp), 2), "l": round(min(ml, mp), 2), "c": round(mp, 2), "v": mv})
+        elif meta_d == bars[-1]["d"]:
+            bars[-1]["c"] = round(mp, 2)
+            bars[-1]["h"] = round(max(bars[-1]["h"], mh, mp), 2)
+            bars[-1]["l"] = round(min(bars[-1]["l"], ml, mp), 2)
+            bars[-1]["v"] = max(bars[-1]["v"], mv)
     # Deduplicate by label keeping latest
     dedup: dict[str, dict[str, Any]] = {}
     for b in bars:

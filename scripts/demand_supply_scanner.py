@@ -618,9 +618,14 @@ def run_walkforward_backtest(
     if not all_dz:
         return []
 
-    # Precompute Daily 200 EMA for trend regime awareness
+    # Precompute Daily 200 EMA + strictly causal prior 20-day average volume for VSA confirmation
     d_closes = [b["c"] for b in d_bars]
     d_ema200 = compute_ema(d_closes, 200)
+    d_vols = [int(b.get("v", 0)) for b in d_bars]
+    d_vol_sma20: list[float] = []
+    for idx in range(len(d_bars)):
+        win = [v for v in d_vols[max(0, idx - 20) : idx] if v > 0]
+        d_vol_sma20.append(sum(win) / len(win) if win else 0.0)
 
     # Walk forward over daily bars (start after bar 200 or 60 if young stock)
     start_i = min(200, max(40, len(d_bars) // 4))
@@ -656,6 +661,7 @@ def run_walkforward_backtest(
                     "entry": tr["entry"], "stop": tr["orig_stop"], "exit": round(exit_px, 2),
                     "tf": tr["tf"], "mtf_sync": tr["mtf_sync"], "single_red": tr["single_red"],
                     "bos": tr["bos"], "above_200": tr["above_200"], "risk_pct": tr["risk_pct"],
+                    "vol_confirmed": tr["vol_confirmed"], "entry_rvol": tr["entry_rvol"],
                     "hold_days": tr["hold_days"],
                     "outcome": outcome, "ret_pct": round(net_pct, 2), "r_mult": round(net_r, 2),
                 })
@@ -672,6 +678,7 @@ def run_walkforward_backtest(
                     "entry": tr["entry"], "stop": tr["orig_stop"], "exit": round(tr["t2"], 2),
                     "tf": tr["tf"], "mtf_sync": tr["mtf_sync"], "single_red": tr["single_red"],
                     "bos": tr["bos"], "above_200": tr["above_200"], "risk_pct": tr["risk_pct"],
+                    "vol_confirmed": tr["vol_confirmed"], "entry_rvol": tr["entry_rvol"],
                     "hold_days": tr["hold_days"],
                     "outcome": "TARGET_2", "ret_pct": round(net_pct, 2), "r_mult": round(net_r, 2),
                 })
@@ -693,6 +700,7 @@ def run_walkforward_backtest(
                     "entry": tr["entry"], "stop": tr["orig_stop"], "exit": round(exit_px, 2),
                     "tf": tr["tf"], "mtf_sync": tr["mtf_sync"], "single_red": tr["single_red"],
                     "bos": tr["bos"], "above_200": tr["above_200"], "risk_pct": tr["risk_pct"],
+                    "vol_confirmed": tr["vol_confirmed"], "entry_rvol": tr["entry_rvol"],
                     "hold_days": tr["hold_days"],
                     "outcome": "TIME_EXIT", "ret_pct": round(net_pct, 2), "r_mult": round(net_r, 2),
                 })
@@ -743,6 +751,14 @@ def run_walkforward_backtest(
             risk_pct = risk / entry * 100.0
             if 1.5 <= risk_pct <= 12.5:
                 above_200_flag = bool(d_ema200[i] is not None and bar["c"] >= d_ema200[i])
+                entry_rvol = round(d_vols[i] / d_vol_sma20[i], 2) if d_vol_sma20[i] > 0 else 1.0
+                prev_rvols = [
+                    d_vols[j] / d_vol_sma20[j]
+                    for j in range(max(1, i - 3), i)
+                    if d_vol_sma20[j] > 0
+                ]
+                prior3_rvol = (sum(prev_rvols) / len(prev_rvols)) if prev_rvols else 1.0
+                vol_confirmed = bool((entry_rvol >= 1.15) or (prior3_rvol <= 0.85 and entry_rvol > prior3_rvol))
                 best_trigger["_ref"]["used"] = True
                 active_trade = {
                     "entry_date": d_str,
@@ -752,6 +768,8 @@ def run_walkforward_backtest(
                     "risk": risk,
                     "risk_pct": round(risk_pct, 1),
                     "above_200": above_200_flag,
+                    "vol_confirmed": vol_confirmed,
+                    "entry_rvol": entry_rvol,
                     "t1": round(entry + 2.0 * risk, 2),
                     "t2": round(entry + 3.0 * risk, 2),
                     "t1_hit": False,
@@ -763,6 +781,163 @@ def run_walkforward_backtest(
                 }
 
     return trades
+
+
+def _fmt_vol_short(v: float) -> str:
+    if v >= 1_000_000_000:
+        return f"{v / 1_000_000_000:.2f}B"
+    if v >= 1_000_000:
+        return f"{v / 1_000_000:.2f}M"
+    if v >= 1_000:
+        return f"{v / 1_000:.0f}K"
+    return str(int(v))
+
+
+def compute_volume_story(
+    d_bars: list[dict[str, Any]],
+    w_bars: list[dict[str, Any]],
+    emas: dict[str, float | None],
+    best_dz: dict[str, Any] | None,
+    nearest_sz: dict[str, Any] | None,
+    ccy: str = "₹",
+) -> dict[str, Any]:
+    """Compute Wyckoff / Volume Spread Analysis (Effort vs. Result) diagnostics on daily bars."""
+    if not d_bars:
+        return {
+            "vol": 0, "vol_sma20": 0, "rvol": 0.0, "rvol_med": 0.0, "clv_pct": 50.0,
+            "ud_vol_ratio": 1.0, "phase": "NORMAL", "label": "Balanced Flow",
+            "tone": "neutral", "story": "Volume history unavailable.", "peak_spike": None,
+        }
+
+    last = d_bars[-1]
+    prev = d_bars[-2] if len(d_bars) >= 2 else last
+    last_v = int(last.get("v", 0))
+    prior_vols = [int(b.get("v", 0)) for b in d_bars[-21:-1] if int(b.get("v", 0)) > 0]
+    vol_sma20 = (sum(prior_vols) / len(prior_vols)) if prior_vols else float(max(last_v, 1))
+    vol_med20 = float(statistics.median(prior_vols)) if prior_vols else vol_sma20
+    rvol = round(last_v / max(vol_sma20, 1.0), 2)
+    rvol_med = round(last_v / max(vol_med20, 1.0), 2)
+
+    rng = max(last["h"] - last["l"], 1e-6)
+    clv_pct = round((last["c"] - last["l"]) / rng * 100.0, 1)
+    body_pct = round(abs(last["c"] - last["o"]) / rng * 100.0, 1)
+    is_green = last["c"] >= last["o"]
+    chg_1d = ((last["c"] / prev["c"]) - 1.0) * 100.0 if prev["c"] > 0 else 0.0
+
+    # 20-session Up-Volume vs Down-Volume accumulation/distribution gauge
+    up_vol = 0
+    dn_vol = 0
+    start_ud = max(1, len(d_bars) - 20)
+    for j in range(start_ud, len(d_bars)):
+        vj = int(d_bars[j].get("v", 0))
+        if d_bars[j]["c"] > d_bars[j - 1]["c"]:
+            up_vol += vj
+        elif d_bars[j]["c"] < d_bars[j - 1]["c"]:
+            dn_vol += vj
+    ud_vol_ratio = round(min(9.99, up_vol / max(dn_vol, 1)), 2)
+
+    # Find most prominent institutional volume burst in the last 15 sessions (for context memory)
+    peak_spike = None
+    best_spike_r = 0.0
+    n_d = len(d_bars)
+    for j in range(max(5, n_d - 15), n_d):
+        p_win = [int(x.get("v", 0)) for x in d_bars[max(0, j - 20) : j] if int(x.get("v", 0)) > 0]
+        if not p_win:
+            continue
+        p_avg = sum(p_win) / len(p_win)
+        vj = int(d_bars[j].get("v", 0))
+        rj = vj / max(p_avg, 1.0)
+        if rj >= 2.0 and rj > best_spike_r:
+            best_spike_r = rj
+            bj = d_bars[j]
+            rj_rng = max(bj["h"] - bj["l"], 1e-6)
+            peak_spike = {
+                "date": bj["d"],
+                "vol": vj,
+                "rvol": round(rj, 1),
+                "high": bj["h"],
+                "close": bj["c"],
+                "bullish": bj["c"] >= bj["o"],
+                "clv_pct": round((bj["c"] - bj["l"]) / rj_rng * 100.0, 1),
+            }
+
+    recent_hi10 = max(b["h"] for b in d_bars[-10:])
+    recent_lo10 = min(b["l"] for b in d_bars[-10:])
+    in_supply = bool(nearest_sz and nearest_sz.get("in_supply"))
+    near_dz = bool(best_dz and best_dz.get("dist_pct", 99) <= 5.0)
+    d50 = emas.get("d50")
+
+    phase = "NORMAL"
+    label = "Balanced Flow"
+    tone = "neutral"
+
+    if is_green and rvol >= 1.8 and clv_pct >= 65.0 and body_pct >= 45.0 and chg_1d >= 1.4:
+        phase, label, tone = "IGNITION", "Ignition Breakout", "bull"
+        story = (
+            f"Institutional ignition: {_fmt_vol_short(last_v)} vol ({rvol:.1f}x 20d avg) with strong upper close "
+            f"(CLV {clv_pct:.0f}%). 20d Up/Down Vol {ud_vol_ratio:.1f}x."
+        )
+    elif rvol >= 1.5 and clv_pct <= 45.0 and (last["h"] >= recent_hi10 * 0.99 or in_supply) and chg_1d >= -1.2:
+        phase, label, tone = "WALL_STALL", "Supply Wall Stall", "warn"
+        story = (
+            f"Effort vs. Result warning: Heavy {_fmt_vol_short(last_v)} vol ({rvol:.1f}x avg) stalled off highs "
+            f"(CLV {clv_pct:.0f}%) — hidden sell wall absorbing buyers; avoid chasing."
+        )
+    elif rvol >= 1.4 and clv_pct >= 58.0 and (last["l"] <= recent_lo10 * 1.015 or near_dz):
+        phase, label, tone = "FLOOR_ABSORB", "Floor Absorption", "bull"
+        story = (
+            f"Stopping volume: {_fmt_vol_short(last_v)} vol ({rvol:.1f}x avg) rejected lows and closed strong "
+            f"(CLV {clv_pct:.0f}%) near support — hidden buyers absorbing supply."
+        )
+    elif (not is_green) and rvol >= 1.5 and clv_pct <= 35.0 and chg_1d <= -1.4:
+        phase, label, tone = "DIST_BREAK", "Distribution Break", "bear"
+        story = (
+            f"Heavy institutional selling: {_fmt_vol_short(last_v)} vol ({rvol:.1f}x avg) closing near lows "
+            f"(CLV {clv_pct:.0f}%). Respect stop-loss / wait for selling climax."
+        )
+    elif (rvol <= 0.65 or rvol_med <= 0.55) and abs(chg_1d) <= 3.8:
+        phase, label, tone = "DRY_UP", "Volume Dry-Up", "cyan"
+        if peak_spike and peak_spike["bullish"] and ud_vol_ratio >= 1.25:
+            story = (
+                f"Quiet volume dry-up ({_fmt_vol_short(last_v)}, {rvol:.2f}x avg) after {peak_spike['date'][5:]} "
+                f"burst ({_fmt_vol_short(peak_spike['vol'])}, {peak_spike['rvol']:.1f}x) — sellers drying up; "
+                f"20d Up/Down Vol {ud_vol_ratio:.1f}x."
+            )
+        elif d50 and last["c"] >= d50:
+            story = (
+                f"Low-volume pullback/coil ({_fmt_vol_short(last_v)}, {rvol:.2f}x avg) holding above 50-EMA — "
+                f"low selling urgency; watch for green volume expansion."
+            )
+        else:
+            story = (
+                f"Volume dry-up ({_fmt_vol_short(last_v)}, {rvol:.2f}x avg) — seller exhaustion watch; "
+                f"wait for high-volume green confirmation before acting."
+            )
+    else:
+        bias = "Accumulation bias" if ud_vol_ratio >= 1.25 else ("Distribution bias" if ud_vol_ratio <= 0.78 else "Balanced tape")
+        spike_txt = (
+            f" Recent burst: {peak_spike['date'][5:]} ({peak_spike['rvol']:.1f}x avg @ {ccy}{peak_spike['close']:.2f})."
+            if peak_spike
+            else ""
+        )
+        story = (
+            f"{bias}: {_fmt_vol_short(last_v)} vol ({rvol:.2f}x 20d avg), CLV {clv_pct:.0f}%, "
+            f"20d Up/Down Vol {ud_vol_ratio:.1f}x.{spike_txt}"
+        )
+
+    return {
+        "vol": last_v,
+        "vol_sma20": int(round(vol_sma20)),
+        "rvol": rvol,
+        "rvol_med": rvol_med,
+        "clv_pct": clv_pct,
+        "ud_vol_ratio": ud_vol_ratio,
+        "phase": phase,
+        "label": label,
+        "tone": tone,
+        "story": story,
+        "peak_spike": peak_spike,
+    }
 
 
 def analyze_stock(spec: tuple[str, list[str], str, str, str]) -> tuple[dict[str, Any] | None, list[dict[str, Any]], str | None]:
@@ -968,12 +1143,13 @@ def analyze_stock(spec: tuple[str, list[str], str, str, str]) -> tuple[dict[str,
             tier = "NO_LOCATION"
             action_note = f"Extended (+{dist_p:.1f}% above {best_dz['sync_label']}): No good location nearby — wait"
 
-    # Compact chart data for interactive Highcharts inspection (M: 60 bars, W: 104 bars, D: 130 bars)
+    # Compact chart data for interactive Highcharts inspection (M: 60 bars, W: 104 bars, D: 140 bars)
+    # Bar tuple: [date, o, h, l, c, ema20, ema50, volume]
     def pack_bars(src: list[dict[str, Any]], e20_arr: list[float | None], e50_arr: list[float | None], limit: int) -> list[list[Any]]:
         n_s = len(src)
         st = max(0, n_s - limit)
         return [
-            [src[i]["d"], src[i]["o"], src[i]["h"], src[i]["l"], src[i]["c"], e20_arr[i], e50_arr[i]]
+            [src[i]["d"], src[i]["o"], src[i]["h"], src[i]["l"], src[i]["c"], e20_arr[i], e50_arr[i], int(src[i].get("v", 0))]
             for i in range(st, n_s)
         ]
 
@@ -1046,6 +1222,13 @@ def analyze_stock(spec: tuple[str, list[str], str, str, str]) -> tuple[dict[str,
     # Run strict walk-forward backtest on Nifty 50 stocks (and IREDA/Power)
     bt_trades = run_walkforward_backtest(sym, d_bars, w_bars, m_bars)
 
+    emas_dict = {
+        "d20": d_e20[-1], "d50": d_e50[-1], "d200": d_e200[-1],
+        "w20": w_e20[-1], "w50": w_e50[-1],
+        "m20": m_e20[-1], "m50": m_e50[-1],
+    }
+    vol_vsa = compute_volume_story(d_bars, w_bars, emas_dict, best_dz, nearest_sz, "₹")
+
     # Build Closing-Basis Milestone & Volatility Reachability Forecast (Daily / Weekly / Monthly / Quarterly)
     closing_forecast = compute_closing_forecast(
         sym=sym,
@@ -1053,11 +1236,7 @@ def analyze_stock(spec: tuple[str, list[str], str, str, str]) -> tuple[dict[str,
         d_bars=d_bars,
         w_bars=w_bars,
         m_bars=m_bars,
-        emas={
-            "d20": d_e20[-1], "d50": d_e50[-1], "d200": d_e200[-1],
-            "w20": w_e20[-1], "w50": w_e50[-1],
-            "m20": m_e20[-1], "m50": m_e50[-1],
-        },
+        emas=emas_dict,
         best_dz=best_dz,
         trade_plan=trade_plan,
         zones_plot=zones_plot,
@@ -1076,11 +1255,7 @@ def analyze_stock(spec: tuple[str, list[str], str, str, str]) -> tuple[dict[str,
         "dd_ath_pct": dd_ath,
         "ret_1m": ret_1m,
         "ret_3m": ret_3m,
-        "emas": {
-            "d20": d_e20[-1], "d50": d_e50[-1], "d200": d_e200[-1],
-            "w20": w_e20[-1], "w50": w_e50[-1],
-            "m20": m_e20[-1], "m50": m_e50[-1],
-        },
+        "emas": emas_dict,
         "tier": tier,
         "score": score,
         "action_note": action_note,
@@ -1088,6 +1263,7 @@ def analyze_stock(spec: tuple[str, list[str], str, str, str]) -> tuple[dict[str,
         "deep_dz": deep_dz,
         "nearest_sz": nearest_sz,
         "trade_plan": trade_plan,
+        "vol_vsa": vol_vsa,
         "closing_forecast": closing_forecast,
         "zones_plot": zones_plot,
         "charts": {
@@ -1412,6 +1588,7 @@ def summarize_backtest(trades: list[dict[str, Any]], sector_by_sym: dict[str, st
         },
         "by_filter": {
             "Single Red Candle in Rally (1-Red)": bucket_stats([t for t in trades if t["single_red"]]),
+            "Volume-Confirmed Bounce (VSA)": bucket_stats([t for t in trades if t.get("vol_confirmed")]),
             "Above 200 EMA Trend Filter": bucket_stats([t for t in trades if t.get("above_200")]),
             "Tight Zone (<=8% Stop Risk)": bucket_stats([t for t in trades if t.get("risk_pct", 99) <= 8.0]),
             "Multi-TF Synced (M+W Overlap)": bucket_stats([t for t in trades if t["mtf_sync"]]),

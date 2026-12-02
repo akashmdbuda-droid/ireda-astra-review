@@ -11,7 +11,8 @@
   </script>
   <title>Nifty 50 &amp; IREDA Demand &amp; Supply Swing Scanner — Top-Down Strategy</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%230b1220'/><rect x='2' y='10' width='12' height='3' rx='1' fill='%2322c55e'/><path d='M3 10L7 6L10 8L13 3' stroke='%2338bdf8' stroke-width='1.8' fill='none'/></svg>" />
-  <script src="https://code.highcharts.com/stock/highstock.js"></script>
+  <script src="https://unpkg.com/lightweight-charts@5/dist/lightweight-charts.standalone.production.js"></script>
+  <script src="./tv_chart_engine.js?v=2"></script>
   <style>
     :root {
       color-scheme: light dark;
@@ -172,6 +173,11 @@
     .badge.NO_LOCATION, .badge.TIME_EXIT { color: var(--muted); border-color: var(--border); }
     .badge.ONE_RED { color: var(--amber); border-color: var(--amber); background: color-mix(in srgb, var(--amber) 14%, transparent); }
     .badge.FOCUS { color: var(--purple); border-color: var(--purple); font-size: 10px; padding: 1px 5px; }
+    .badge.VSA_bull { color: var(--green); border-color: var(--green); background: color-mix(in srgb, var(--green) 13%, transparent); font-size: 10.5px; }
+    .badge.VSA_cyan { color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 13%, transparent); font-size: 10.5px; }
+    .badge.VSA_warn { color: var(--amber); border-color: var(--amber); background: color-mix(in srgb, var(--amber) 14%, transparent); font-size: 10.5px; }
+    .badge.VSA_bear { color: var(--red); border-color: var(--red); background: color-mix(in srgb, var(--red) 14%, transparent); font-size: 10.5px; }
+    .badge.VSA_neutral { color: var(--muted); border-color: var(--border); font-size: 10.5px; }
 
     /* Responsive + Sortable Table (modern-web-guidance: responsive-table + sortable-table) */
     .table-wrapper {
@@ -421,13 +427,24 @@
     }
     .hc-box {
       width: 100%;
-      height: 450px;
-      min-height: 450px;
+      height: 510px;
+      min-height: 510px;
       flex: 0 0 auto;
       border: 1px solid var(--border);
       border-radius: 10px;
       overflow: hidden;
       background: var(--card-2);
+    }
+    .vol-story-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 10px;
+      padding: 7px 12px;
+      border-top: 1px solid var(--border);
+      background: color-mix(in srgb, var(--card-2) 65%, var(--card));
+      font-size: 12px;
+      line-height: 1.45;
     }
     .chart-shell .hc-box {
       border: none;
@@ -436,6 +453,25 @@
     .chart-shell .highcharts-container {
       cursor: crosshair;
     }
+    .tv-auto-btn {
+      position: absolute;
+      top: 8px;
+      right: 92px;
+      z-index: 12;
+      padding: 3px 9px;
+      min-block-size: 26px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: color-mix(in srgb, var(--card) 88%, transparent);
+      color: var(--fg);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      backdrop-filter: blur(4px);
+    }
+    .tv-auto-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .tv-auto-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .chart-key-strip {
       display: flex;
       flex-wrap: wrap;
@@ -527,7 +563,7 @@
     .badge.WATCH, .badge.NEED { color: var(--amber); border-color: var(--amber); background: color-mix(in srgb, var(--amber) 13%, transparent); }
     .badge.OFF_TRACK, .badge.FAIL { color: var(--red); border-color: var(--red); background: color-mix(in srgb, var(--red) 14%, transparent); }
     @media (max-width: 640px) {
-      .hc-box { height: 350px; min-height: 350px; }
+      .hc-box { height: 400px; min-height: 400px; }
     }
     .proof-steps {
       display: grid;
@@ -659,6 +695,7 @@
                   <button type="button" class="pill-btn" data-filter="APPROACHING">Tier 2: Approaching</button>
                   <button type="button" class="pill-btn" data-filter="ONE_RED">1-Red in Rally ★</button>
                   <button type="button" class="pill-btn" data-filter="MTF_SYNC">Multi-TF Sync (2+)</button>
+                  <button type="button" class="pill-btn" data-filter="VOL_SIGNAL">Vol Signal (VSA)</button>
                 </div>
                 <div class="pill-row">
                   <label class="sr-only" for="sectorFilter">Filter by sector</label>
@@ -709,6 +746,7 @@
                 <div class="pill-row">
                   <button type="button" class="pill-btn ir-mode active" data-mode="beginner" title="Clean chart: fresh key zones only + plain-English Buy/Sell labels">Beginner (Clean)</button>
                   <button type="button" class="pill-btn ir-mode" data-mode="advanced" title="Pro TradeTiger codes (RBR/DBR/RB6-M) + optional tested layers">Advanced (Pro)</button>
+                  <button type="button" class="pill-btn active" id="btnIrVol" aria-pressed="true" title="Toggle synchronized Volume &amp; 20-bar Vol MA subplot">Vol</button>
                   <button type="button" class="pill-btn" id="btnIrTested" style="display:none;" title="Show already-tested supply zones that Ankur dismissed as 'garbage'">Show Tested</button>
                   <button type="button" class="pill-btn" id="btnIrZoneScope" style="display:none;" title="Overlay all timeframes stacked vs current timeframe clean view">All TFs</button>
                   <button type="button" class="btn primary" id="btnOpenIredaModal">Full Ticket &amp; Sizer ↗</button>
@@ -730,9 +768,10 @@
               </div>
 
               <div class="chart-shell">
-                <div id="iredaInlineOhlc" class="chart-ohlc-bar" aria-live="polite">Loading candle data…</div>
+                <div id="iredaInlineOhlc" class="chart-ohlc-bar">Loading candle data…</div>
                 <div id="iredaInlineChart" class="hc-box"></div>
                 <div id="iredaKeyStrip" class="chart-key-strip"></div>
+                <div id="iredaVolStory" class="vol-story-strip"></div>
               </div>
 
               <!-- 5 Clickable Candle-by-Candle Proof Steps -->
@@ -856,8 +895,8 @@
                     A <strong>Sell Wall (Supply Zone)</strong> is the opposite: a price band where big sellers dumped stock earlier, leaving unfilled sell orders waiting—making it the smartest place to <strong>book profits</strong>. Every box begins at a colored <strong>● dot</strong> marking the exact candle that created it, and stretches right into the future.
                   </div>
                   <div class="guide-item">
-                    <strong class="g-title">4. Cyan &amp; Purple Lines (EMAs) + IREDA in 10 Seconds</strong>
-                    <strong>Cyan = EMA 20</strong> (short-term momentum) and <strong>Purple = EMA 50</strong> (medium trend). Right now on IREDA: buyers caught the fall at <strong>₹95.6–₹103.9</strong>, built a fresh Buy Zone at <strong>₹110.4–₹118.3</strong>, and above current price the first fresh Sell Wall / Target sits all the way up at <strong>₹167–₹186.6</strong>!
+                    <strong class="g-title">4. Cyan &amp; Purple Lines (EMAs) + Volume Pane (Effort vs. Result)</strong>
+                    <strong>Cyan = EMA 20</strong> · <strong>Purple = EMA 50</strong> · <strong>Dotted Amber = 20-bar Avg Volume</strong>. Watch the Volume pane underneath: <strong>Bright Green (≥1.8× avg)</strong> = institutional surge; <strong>Amber bar</strong> = heavy volume stalling off highs (brick sell wall!); <strong>Tiny faded red bars (≤0.6× avg)</strong> on pullbacks = quiet seller dry-up, not big-money dumping.
                   </div>
                 </div>
               </div>
@@ -1049,6 +1088,7 @@
         <button type="button" class="pill-btn dlg-tf active" data-tf="W">W</button>
         <button type="button" class="pill-btn dlg-tf" data-tf="D">D</button>
         <button type="button" class="pill-btn active" id="btnDlgMode" title="Switch between Beginner plain-English Clean View and Advanced Pro TradeTiger codes">Beginner</button>
+        <button type="button" class="pill-btn active" id="btnDlgVol" aria-pressed="true" title="Toggle synchronized Volume &amp; 20-bar Vol MA subplot">Vol</button>
         <button type="button" class="pill-btn" id="btnDlgTested" style="display:none;" title="Show already-tested zones (Ankur's 'tested = garbage' ledges)">Tested</button>
         <button type="button" class="pill-btn" id="btnDlgZoneScope" style="display:none;" title="Show all timeframe zones stacked vs clean timeframe view">All TFs</button>
         <button type="button" class="pill-btn active" id="btnDlgLabels" title="Toggle Demand & Supply text labels on chart">Labels</button>
@@ -1060,9 +1100,10 @@
     <div class="dlg-body">
       <div id="dlgActionNote" class="subcard" style="display:block;padding:10px 13px;font-size:12.5px;line-height:1.5;font-weight:600;">—</div>
       <div class="chart-shell">
-        <div id="dlgChartOhlc" class="chart-ohlc-bar" aria-live="polite">Loading candle data…</div>
+        <div id="dlgChartOhlc" class="chart-ohlc-bar">Loading candle data…</div>
         <div id="dlgChart" class="hc-box"></div>
         <div id="dlgKeyStrip" class="chart-key-strip"></div>
+        <div id="dlgVolStory" class="vol-story-strip"></div>
       </div>
       <div id="dlgTicket" class="ticket-grid"></div>
       <div id="dlgForecastStrip" class="subcard" style="display:block;padding:8px 12px;font-size:12px;line-height:1.45;">—</div>
@@ -1107,11 +1148,13 @@
       let modalMode = "beginner"; // "beginner" (clean fresh + plain English) | "advanced" (full TradeTiger codes)
       let modalShowTested = false;
       let modalAllTfs = false;
+      let modalShowVol = true;
       let modalChart = null;
       let iredaInlineTf = "W";
       let iredaMode = "beginner";
       let iredaShowTested = false;
       let iredaAllTfs = false;
+      let iredaShowVol = true;
       let iredaHighlightKey = "";
       let iredaInlineChart = null;
       const rowMap = new Map(); // symbol -> <tr>
@@ -1279,6 +1322,26 @@
       // ===== 5. HELPERS & RENDERERS =====
       const fmtNum = (n, d = 2) => (n === null || n === undefined || Number.isNaN(n)) ? "—" : Number(n).toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: d });
       const fmtSign = (n) => `${n >= 0 ? "+" : ""}${Number(n).toFixed(1)}%`;
+      const fmtVol = (v) => {
+        if (v === null || v === undefined || !Number.isFinite(Number(v)) || Number(v) < 0) return "—";
+        const n = Number(v);
+        if (n === 0) return "0";
+        if (n >= 1e9) return `${(n / 1e9).toFixed(2)}B`;
+        if (n >= 1e6) return `${(n / 1e6).toFixed(2)}M`;
+        if (n >= 1e3) return `${(n / 1e3).toFixed(0)}K`;
+        return String(Math.round(n));
+      };
+      const renderVolStoryStrip = (el, stock) => {
+        if (!el) return;
+        const vv = stock && stock.vol_vsa;
+        if (!vv) { el.style.display = "none"; return; }
+        el.style.display = "";
+        const udCol = vv.ud_vol_ratio >= 1.25 ? "var(--green)" : vv.ud_vol_ratio <= 0.78 ? "var(--red)" : "var(--muted)";
+        el.innerHTML =
+          `<span class="badge VSA_${vv.tone || "neutral"} mono">VSA · ${vv.label}</span>` +
+          `<span class="mono" style="font-size:11.5px;"><strong>Vol ${fmtVol(vv.vol)}</strong> (${vv.rvol}× avg · 20d Up/Dn <strong style="color:${udCol};">${vv.ud_vol_ratio}×</strong>)</span>` +
+          `<span class="muted" style="font-size:11.5px;">${vv.story}</span>`;
+      };
       const tierLabel = {
         ACTIONABLE_NOW: "TIER 1 · ACTIONABLE",
         APPROACHING: "TIER 2 · APPROACHING",
@@ -1291,13 +1354,13 @@
         const dark = getRenderedScheme() === "dark";
         return dark
           ? {
-              bg: "#0b1220", plotBg: "#0f172a", grid: "#1e293b", border: "#334155",
+              dark: true, bg: "#0b1220", plotBg: "#0f172a", grid: "#1e293b", border: "#334155",
               fg: "#f8fafc", muted: "#94a3b8", accent: "#38bdf8", accentInk: "#020617",
               tooltipBg: "#020617", crosshair: "rgba(148, 163, 184, 0.72)",
               pillBg: "#334155", pillFg: "#f8fafc",
             }
           : {
-              bg: "#ffffff", plotBg: "#ffffff", grid: "#e2e8f0", border: "#cbd5e1",
+              dark: false, bg: "#ffffff", plotBg: "#ffffff", grid: "#e2e8f0", border: "#cbd5e1",
               fg: "#0f172a", muted: "#475569", accent: "#0284c7", accentInk: "#ffffff",
               tooltipBg: "#ffffff", crosshair: "rgba(71, 85, 105, 0.65)",
               pillBg: "#0f172a", pillFg: "#ffffff",
@@ -1318,6 +1381,7 @@
           else if (activeFilter === "APPROACHING") ok = s.tier === "APPROACHING";
           else if (activeFilter === "ONE_RED") ok = !!(s.best_dz && s.best_dz.has_1red);
           else if (activeFilter === "MTF_SYNC") ok = !!(s.best_dz && s.best_dz.sync_count >= 2);
+          else if (activeFilter === "VOL_SIGNAL") ok = !!(s.vol_vsa && s.vol_vsa.phase && s.vol_vsa.phase !== "NORMAL");
 
           if (ok && activeSector !== "ALL") ok = s.sector === activeSector;
           if (ok && q) ok = s.symbol.toLowerCase().includes(q) || s.name.toLowerCase().includes(q) || s.sector.toLowerCase().includes(q);
@@ -1375,8 +1439,11 @@
               <div style="font-size:11px;color:${chgCol};">${fmtSign(s.chg_pct)} · 1M ${fmtSign(s.ret_1m)}</div>
             </td>
             <td data-value="${s.score}">
-              <div><span class="badge ${s.tier} mono">${tierLabel[s.tier] || s.tier}</span></div>
-              <div class="mono muted" style="font-size:11px;margin-top:3px;">Score: <strong style="color:var(--fg)">${s.score}/100</strong></div>
+              <div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px;">
+                <span class="badge ${s.tier} mono">${tierLabel[s.tier] || s.tier}</span>
+                ${s.vol_vsa && s.vol_vsa.phase !== "NORMAL" ? `<span class="badge VSA_${s.vol_vsa.tone} mono">${s.vol_vsa.label} · ${s.vol_vsa.rvol}×</span>` : ""}
+              </div>
+              <div class="mono muted" style="font-size:11px;margin-top:3px;">Score: <strong style="color:var(--fg)">${s.score}/100</strong>${s.vol_vsa ? ` · Vol ${s.vol_vsa.rvol}× (U/D ${s.vol_vsa.ud_vol_ratio}×)` : ""}</div>
             </td>
             <td data-value="${dzSortVal}">${dzHtml}</td>
             <td class="mono" data-value="${distSortVal}" style="font-weight:700;color:${distSortVal <= 4 ? "var(--green)" : distSortVal <= 10.5 ? "var(--accent)" : "var(--muted)"};">
@@ -1418,6 +1485,7 @@
               <div><strong>Nearest DZ:</strong> ${dz ? `${dz.sync_label} ₹${fmtNum(dz.distal)}–₹${fmtNum(dz.proximal)} (${dz.dist_pct >= 0 ? "+" : ""}${dz.dist_pct.toFixed(1)}%)` : "—"}</div>
               ${deep ? `<div><strong>Deep HTF Floor:</strong> ${deep.sync_label} ₹${fmtNum(deep.distal)}–₹${fmtNum(deep.proximal)} (+${deep.dist_pct.toFixed(1)}%)</div>` : ""}
               <div><strong>Overhead Supply:</strong> ${sz ? `${sz.tf} ₹${fmtNum(sz.proximal)}–₹${fmtNum(sz.distal)}` : "None nearby"}</div>
+              ${s.vol_vsa ? `<div style="margin-top:3px;"><span class="badge VSA_${s.vol_vsa.tone} mono">${s.vol_vsa.label} · ${s.vol_vsa.rvol}× Vol</span> <span class="muted">U/D ${s.vol_vsa.ud_vol_ratio}×</span></div>` : ""}
             </div>
             <div class="muted" style="font-size:11.5px;">${s.action_note}</div>
             <button type="button" class="btn primary" style="align-self:flex-start;margin-top:auto;" data-sym="${s.symbol}">Inspect ${s.symbol} Zones →</button>
@@ -1568,448 +1636,77 @@
       document.getElementById("szCapital").addEventListener("input", updateSizer);
       document.getElementById("szRiskPct").addEventListener("input", updateSizer);
 
-      // Shared TradeTiger-style Candlestick + Anchored Demand/Supply Rectangle Chart Engine
-      // Includes TradingView-style horizontal/vertical crosshairs, right-axis price pill, and fixed top OHLC header (no obstructive floating tooltip!)
+      // Shared TradingView Lightweight Charts v5 Candlestick + Demand/Supply Zones + VSA Volume Subplot Engine
+      // Full 2D pinch/wheel/axis-drag zoom & pan (no clunky bottom horizontal scrollbar!)
       function renderTradeTigerChart(containerId, stock, tf, opts = {}) {
-        if (!stock || typeof Highcharts === "undefined") return null;
-        const bars = (stock.charts && stock.charts[tf]) || [];
-        if (!bars.length) return null;
-
-        const showLabels = opts.showLabels !== false;
-        const mode = opts.mode || "beginner"; // "beginner" | "advanced"
-        const showTested = Boolean(opts.showTested);
-        const allTfs = Boolean(opts.allTfs);
-        const highlightKey = opts.highlightKey || "";
-        const ohlcBarEl = opts.ohlcBarId ? document.getElementById(opts.ohlcBarId) : null;
-        const keyStripEl = opts.keyStripId ? document.getElementById(opts.keyStripId) : null;
-        const chartHeight = window.innerWidth <= 640 ? 350 : 450;
-
-        const th = getChartColors();
-        const tfNames = { Y: "Yearly", H: "Half-Yearly", Q: "Quarterly", M: "Monthly", W: "Weekly", D: "Daily" };
-        const barObjs = bars.map((b, i) => {
-          const ts = Date.parse(b[0] + "T00:00:00Z");
-          const prevClose = i > 0 ? bars[i - 1][4] : b[1];
-          return { ts, date: b[0], o: b[1], h: b[2], l: b[3], c: b[4], e20: b[5], e50: b[6], prevClose };
-        });
-        const barByTs = new Map(barObjs.map((b) => [b.ts, b]));
-        const latestBar = barObjs[barObjs.length - 1];
-        let hoveredBar = latestBar;
-        let cursorPriceVal = null;
-
-        const fmtBarDate = (iso) => {
-          const dt = new Date(iso + "T00:00:00Z");
-          if (tf === "Y") return String(dt.getUTCFullYear());
-          if (tf === "H") return `${dt.getUTCFullYear()}-${dt.getUTCMonth() < 6 ? "H1" : "H2"}`;
-          if (tf === "Q") return `${dt.getUTCFullYear()}-Q${Math.floor(dt.getUTCMonth() / 3) + 1}`;
-          if (tf === "M") return dt.toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
-          return dt.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" });
-        };
-
-        const renderOhlcBar = (bar, curPx) => {
-          if (!ohlcBarEl || !bar) return;
-          const up = bar.c >= bar.o;
-          const cCol = up ? "var(--green)" : "var(--red)";
-          const baseRef = bar.prevClose || bar.o || 1;
-          const chgPct = ((bar.c - baseRef) / baseRef) * 100;
-          const rng = Math.max(bar.h - bar.l, 0.0001);
-          const bodyPct = Math.round((Math.abs(bar.c - bar.o) / rng) * 100);
-          const emaHtml =
-            (bar.e20 !== null && bar.e20 !== undefined ? `<span>EMA20 <strong style="color:#38bdf8;">₹${fmtNum(bar.e20)}</strong></span>` : "") +
-            (bar.e50 !== null && bar.e50 !== undefined ? `<span>EMA50 <strong style="color:#d946ef;">₹${fmtNum(bar.e50)}</strong></span>` : "");
-          const curHtml = curPx !== null && Number.isFinite(curPx)
-            ? `<span class="ohlc-cursor-pill">Cursor ₹${fmtNum(curPx)}</span>`
-            : `<span class="muted" style="font-size:11px;">Move cursor on chart for price crosshair</span>`;
-          ohlcBarEl.innerHTML =
-            `<div class="ohlc-items">` +
-              `<strong>${stock.symbol} · ${tfNames[tf] || tf}</strong>` +
-              `<span class="muted">${fmtBarDate(bar.date)}</span>` +
-              `<span>O <strong>₹${fmtNum(bar.o)}</strong></span>` +
-              `<span>H <strong style="color:var(--green);">₹${fmtNum(bar.h)}</strong></span>` +
-              `<span>L <strong style="color:var(--red);">₹${fmtNum(bar.l)}</strong></span>` +
-              `<span>C <strong style="color:${cCol};">₹${fmtNum(bar.c)} (${chgPct >= 0 ? "+" : ""}${chgPct.toFixed(1)}%)</strong></span>` +
-              `<span class="muted">Body <strong style="color:var(--fg);">${bodyPct}%</strong></span>` +
-              emaHtml +
-            `</div>` +
-            curHtml;
-        };
-        renderOhlcBar(latestBar, null);
-
-        const ohlc = barObjs.map((b) => [b.ts, b.o, b.h, b.l, b.c]);
-        const e20 = barObjs.map((b) => [b.ts, b.e20]);
-        const e50 = barObjs.map((b) => [b.ts, b.e50]);
-
-        const tfRank = { Y: 6, H: 5, Q: 4, M: 3, W: 2, D: 1 };
-        const curRank = tfRank[tf] || 2;
+        if (!stock || !window.TVChartEngine) return null;
+        const mode = opts.mode || "beginner";
         const isTestedZone = (z) => String(z.status || "").startsWith("TESTED") || z.status === "SWEPT_WICK";
-        const allStockZones = stock.zones_plot || [];
-        let hiddenTestedCount = 0;
+        const tfRank = { Y: 6, H: 5, Q: 4, M: 3, W: 2, D: 1 };
 
-        const visibleZones = allStockZones.filter((z) => {
-          const isHi = !!(highlightKey && z.pattern.includes(highlightKey));
-          if (isHi) return true;
-
-          // Ankur's "Tested = Garbage" rule: hide tested/absorbed zones by default unless toggled in Advanced mode
-          // Exception: keep Quarterly IPO Floor (RB5-Q) visible on Q and M timeframes since it is the active structural floor
-          const isQuarterFloorOnQM = z.tf === "Q" && (tf === "Q" || tf === "M") && z.kind === "DEMAND";
-          if (isTestedZone(z) && !showTested && !isQuarterFloorOnQM) {
-            hiddenTestedCount++;
-            return false;
-          }
-
-          if (allTfs) {
-            if (curRank >= 4) return (tfRank[z.tf] || 1) >= curRank;
-            return true;
-          }
-
-          // Clean Timeframe-Smart Filter (mirrors Ankur Agarwal's TradeTiger charts — zero clutter!)
-          const zLo = Math.min(z.proximal, z.distal);
-          const zHi = Math.max(z.proximal, z.distal);
-          if (tf === "Y") return z.tf === "Y";
-          if (tf === "H") return z.tf === "H" || z.tf === "Y";
-          if (tf === "Q") return z.tf === "Q";
-          if (tf === "M") return z.tf === "M" || (z.tf === "Q" && z.kind === "DEMAND");
-          if (tf === "W") {
-            // Fresh Weekly + Monthly actionable levels (skip extreme far-away IPO floor < 60% of CMP in Beginner Clean View)
-            if (z.tf !== "W" && z.tf !== "M") return false;
-            if (mode === "beginner" && z.kind === "DEMAND" && zHi < stock.cmp * 0.65) return false;
-            return true;
-          }
-          if (tf === "D") {
-            // Daily Clean View: Fresh Daily + Fresh Weekly Demand/Target only (no noisy Daily micro-supply or distant macro walls)
-            if (z.tf !== "D" && z.tf !== "W") return false;
-            if (mode === "beginner" && z.kind === "DEMAND" && zHi < stock.cmp * 0.72) return false;
-            if (mode === "beginner" && z.kind === "SUPPLY" && z.tf === "D" && zHi < stock.cmp * 1.12) return false;
-            return true;
-          }
-          return z.tf === tf;
-        });
-
-        const formatZoneLabel = (z, yLowVal, yHighVal) => {
-          if (mode === "advanced") {
-            const st = isTestedZone(z) ? ` [${z.status}]` : "";
-            return `${z.pattern}${st} · ₹${yLowVal}–₹${yHighVal}`;
-          }
-          const tfWord = { Y: "Yearly", H: "Half-Yr", Q: "Quarterly", M: "Monthly", W: "Weekly", D: "Daily" }[z.tf] || z.tf;
-          if (z.kind === "DEMAND") {
-            if (z.pattern.includes("IPO 1-Red")) return `IPO REVERSAL FLOOR · ₹${yLowVal}–₹${yHighVal}`;
-            if (z.pattern.includes("1-Red")) return `STRONG BUY (1-Red ${tfWord}) · ₹${yLowVal}–₹${yHighVal}`;
-            if (z.tf === "Q" || z.tf === "H") return `BIG FLOOR (${tfWord}) · ₹${yLowVal}–₹${yHighVal}`;
-            if (z.tf === "D") return `BUY ENTRY (${tfWord}) · ₹${yLowVal}–₹${yHighVal}`;
-            if (yHighVal < stock.cmp * 0.85) return `DEEP BUY FLOOR (${tfWord}) · ₹${yLowVal}–₹${yHighVal}`;
-            return `BUY ZONE (${tfWord}) · ₹${yLowVal}–₹${yHighVal}`;
-          } else {
-            if (z.tf === "H") return `ATH SELL WALL (${tfWord}) · ₹${yLowVal}–₹${yHighVal}`;
-            if (z.tf === "M" && yLowVal > stock.cmp * 1.50) return `MACRO SELL WALL (${tfWord}) · ₹${yLowVal}–₹${yHighVal}`;
-            if (z.tf === "M") return `MAJOR SELL WALL (${tfWord}) · ₹${yLowVal}–₹${yHighVal}`;
-            if (z.tf === "W") return `TARGET / SELL WALL (${tfWord}) · ₹${yLowVal}–₹${yHighVal}`;
-            return `NEAR RESISTANCE (${tfWord}) · ₹${yLowVal}–₹${yHighVal}`;
-          }
-        };
-
-        if (keyStripEl) {
-          const testedHint = hiddenTestedCount > 0 && !showTested
-            ? `<span style="margin-left:auto;color:var(--accent);font-weight:600;">Showing ${visibleZones.length} clean zones (${hiddenTestedCount} tested/absorbed hidden)</span>`
-            : `<span style="margin-left:auto;">Showing ${visibleZones.length} zones</span>`;
-          keyStripEl.innerHTML = mode === "beginner"
-            ? `<span><i class="key-dot" style="background:#38bdf8;"></i><strong>Blue/Green Box</strong> = Buy Zone (Support)</span>` +
-              `<span><i class="key-dot" style="background:#f43f5e;"></i><strong>Red/Pink Box</strong> = Sell Wall (Target/Exit)</span>` +
-              `<span><strong style="color:var(--fg);">● Dot</strong> = Origin Candle</span>` +
-              `<span><strong style="color:#38bdf8;">━ Cyan</strong> EMA 20 · <strong style="color:#d946ef;">━ Purple</strong> EMA 50</span>` +
-              testedHint
-            : `<span><i class="key-dot" style="background:#38bdf8;"></i>Fresh W/D DZ</span>` +
-              `<span><i class="key-dot" style="background:#22c55e;"></i>Fresh M / 1-Red DZ</span>` +
-              `<span><i class="key-dot" style="background:#f43f5e;"></i>Fresh Supply Wall</span>` +
-              `<span><strong style="color:var(--fg);">●</strong> Base Candle (Body ≤50% → ERC &gt;55%)</span>` +
-              `<span>Proximal = Body Edge · Distal = Wick</span>` +
-              testedHint;
-        }
-
-        const plotLines = [];
-        if (mode === "advanced" && stock.trade_plan && stock.trade_plan.f1_m) {
-          plotLines.push({
-            value: stock.trade_plan.f1_m,
-            color: "#f59e0b",
-            dashStyle: "ShortDash",
-            width: 1.4,
-            zIndex: 5,
-            label: {
-              text: `F1-M Achievement ₹${stock.trade_plan.f1_m}`,
-              align: "right",
-              x: -6,
-              style: { color: "#f59e0b", fontSize: "10px", fontWeight: "700", fontFamily: "ui-monospace, monospace" },
-            },
-          });
-        }
-
-        const chart = Highcharts.stockChart(containerId, {
-          chart: {
-            backgroundColor: th.bg,
-            plotBackgroundColor: th.plotBg,
-            height: chartHeight,
-            marginRight: 78,
-            spacing: [8, 12, 10, 10],
-            events: {
-              render: function () {
-                // Clean previous TradeTiger SVG overlays
-                if (this._ttShapes) {
-                  this._ttShapes.forEach((s) => { try { s.destroy(); } catch (e) {} });
-                }
-                this._ttShapes = [];
-                const xAx = this.xAxis && this.xAxis[0];
-                const yAx = this.yAxis && this.yAxis[0];
-                if (!xAx || !yAx) return;
-
-                const pLeft = this.plotLeft;
-                const pRight = this.plotLeft + this.plotWidth;
-                const pTop = this.plotTop;
-                const pBot = this.plotTop + this.plotHeight;
-                const drawnLabelY = [];
-
-                for (const z of visibleZones) {
-                  const isDem = z.kind === "DEMAND";
-                  const isHi = !!(highlightKey && z.pattern.includes(highlightKey));
-                  const yHighVal = Math.max(z.proximal, z.distal);
-                  const yLowVal = Math.min(z.proximal, z.distal);
-
-                  let yTopPx = yAx.toPixels(yHighVal, false);
-                  let yBotPx = yAx.toPixels(yLowVal, false);
-                  if (!Number.isFinite(yTopPx) || !Number.isFinite(yBotPx)) continue;
-                  if (yBotPx < pTop || yTopPx > pBot) continue; // completely outside current Y zoom
-
-                  yTopPx = Math.max(pTop, Math.min(pBot, yTopPx));
-                  yBotPx = Math.max(pTop, Math.min(pBot, yBotPx));
-                  const boxH = Math.max(3, yBotPx - yTopPx);
-
-                  // Anchor rectangle X start strictly at the origin Base Candle!
-                  const baseMs = Date.parse((z.base_date || z.date) + "T00:00:00Z");
-                  let xStart = Number.isFinite(baseMs) ? xAx.toPixels(baseMs, false) : pLeft;
-                  const anchoredInView = xStart >= pLeft && xStart <= pRight;
-                  xStart = Math.max(pLeft, Math.min(pRight - 24, xStart));
-                  const boxW = Math.max(20, pRight - xStart);
-
-                  let fill = isDem ? "rgba(56, 189, 248, 0.16)" : "rgba(244, 63, 94, 0.15)";
-                  let stroke = isDem ? "#38bdf8" : "#f43f5e";
-                  if (isDem && ["Y", "H", "Q"].includes(z.tf)) {
-                    fill = "rgba(148, 163, 184, 0.22)";
-                    stroke = th.muted;
-                  } else if (isDem && z.tf === "M") {
-                    fill = "rgba(34, 197, 94, 0.18)";
-                    stroke = "#22c55e";
-                  } else if (isDem && z.single_opp) {
-                    fill = "rgba(34, 197, 94, 0.20)";
-                    stroke = "#22c55e";
-                  }
-                  if (isHi) {
-                    fill = isDem ? "rgba(34, 197, 94, 0.30)" : "rgba(244, 63, 94, 0.28)";
-                    stroke = isDem ? "#22c55e" : "#f43f5e";
-                  }
-
-                  // TradeTiger Rectangle Box anchored at Base Candle -> Right Edge
-                  const rect = this.renderer
-                    .rect(xStart, yTopPx, boxW, boxH)
-                    .attr({
-                      fill,
-                      stroke,
-                      "stroke-width": isHi ? 2 : 1,
-                      "stroke-dasharray": isHi ? "none" : "4,3",
-                      zIndex: isHi ? 3 : 1,
-                    })
-                    .add();
-                  this._ttShapes.push(rect);
-
-                  // Origin Base Candle marker dot (shows EXACT candle that created this zone!)
-                  if (anchoredInView) {
-                    const dot = this.renderer
-                      .circle(xStart, (yTopPx + yBotPx) / 2, isHi ? 5 : 3.5)
-                      .attr({ fill: stroke, stroke: th.bg, "stroke-width": 1.2, zIndex: 6 })
-                      .add();
-                    this._ttShapes.push(dot);
-                  }
-
-                  // Clean non-overlapping label anchored near box start (away from right-edge latest candles)
-                  if (showLabels) {
-                    const lblY = Math.max(pTop + 12, Math.min(pBot - 6, yTopPx + 13));
-                    const collide = !isHi && drawnLabelY.some((py) => Math.abs(py - lblY) < 16);
-                    if (!collide) {
-                      drawnLabelY.push(lblY);
-                      const lblTxt = formatZoneLabel(z, yLowVal, yHighVal);
-                      const lblX = Math.min(xStart + 8, pRight - Math.min(270, lblTxt.length * 6.2));
-                      const txt = this.renderer
-                        .text(lblTxt, Math.max(pLeft + 6, lblX), lblY)
-                        .css({
-                          color: stroke,
-                          fontSize: isHi ? "10.5px" : "9.8px",
-                          fontWeight: "700",
-                          fontFamily: "ui-monospace, monospace",
-                        })
-                        .attr({ zIndex: 7 })
-                        .add();
-                      this._ttShapes.push(txt);
-                    }
-                  }
-                }
-              },
-              destroy: function () {
-                if (this._xhairCleanup) {
-                  try { this._xhairCleanup(); } catch (e) {}
-                  this._xhairCleanup = null;
-                }
-              },
-            },
-          },
-          rangeSelector: { enabled: false },
-          credits: { enabled: false },
-          xAxis: {
-            ordinal: true,
-            lineColor: th.border,
-            gridLineWidth: 1,
-            gridLineColor: th.grid,
-            ...(tf === "Y" && barObjs.length <= 12 ? { tickPositions: barObjs.map((b) => b.ts) } : {}),
-            labels: {
-              style: { color: th.muted, fontSize: "10.5px", fontFamily: "ui-monospace, monospace" },
-              ...(tf === "Y" ? { formatter: function () { return String(new Date(this.value).getUTCFullYear()); } } : {}),
-            },
-            crosshair: false,
-          },
-          yAxis: {
-            opposite: true,
-            lineColor: th.border,
-            gridLineColor: th.grid,
-            labels: { align: "left", x: 6, style: { color: th.muted, fontSize: "10.5px", fontFamily: "ui-monospace, monospace" } },
-            plotLines,
-          },
-          legend: { enabled: true, itemStyle: { color: th.fg, fontSize: "11px" } },
-          navigator: { enabled: bars.length > 18, height: 26 },
-          scrollbar: { enabled: bars.length > 18 },
-          tooltip: { enabled: false },
-          plotOptions: {
-            series: { animation: false, dataGrouping: { enabled: false } },
-            candlestick: { maxPointWidth: 36 },
-          },
-          series: [
-            { name: `${stock.symbol} (${tfNames[tf] || tf})`, type: "candlestick", data: ohlc, color: "#ef4444", lineColor: "#ef4444", upColor: "#22c55e", upLineColor: "#22c55e", zIndex: 4 },
-            ...(e20.some((p) => p[1] !== null) ? [{ name: "EMA 20", type: "line", data: e20, color: "#38bdf8", lineWidth: 1.5, marker: { enabled: false }, zIndex: 5 }] : []),
-            ...(e50.some((p) => p[1] !== null) ? [{ name: "EMA 50", type: "line", data: e50, color: "#d946ef", lineWidth: 1.3, marker: { enabled: false }, zIndex: 5 }] : []),
-          ],
-        });
-
-        // Attach synchronized TradingView-style horizontal + vertical SVG crosshairs, right-axis price pill, and bottom date pill
-        if (chart && chart.container && chart.renderer) {
-          const ren = chart.renderer;
-          const xhGroup = ren.g("tv-crosshair").attr({ zIndex: 9 }).css({ pointerEvents: "none" }).add();
-          const hLine = ren.path(["M", 0, 0, "L", 0, 0])
-            .attr({ stroke: th.crosshair, "stroke-width": 1.1, "stroke-dasharray": "4,3" })
-            .hide().add(xhGroup);
-          const vLine = ren.path(["M", 0, 0, "L", 0, 0])
-            .attr({ stroke: th.crosshair, "stroke-width": 1.1, "stroke-dasharray": "4,3" })
-            .hide().add(xhGroup);
-          const yPillBg = ren.rect(0, 0, 62, 20, 4).attr({ fill: th.accent }).hide().add(xhGroup);
-          const yPillTxt = ren.text("", 0, 0)
-            .css({ color: th.accentInk, fontSize: "10.5px", fontWeight: "800", fontFamily: "ui-monospace, monospace" })
-            .hide().add(xhGroup);
-          const xPillBg = ren.rect(0, 0, 74, 19, 4).attr({ fill: th.pillBg }).hide().add(xhGroup);
-          const xPillTxt = ren.text("", 0, 0)
-            .css({ color: th.pillFg, fontSize: "10px", fontWeight: "700", fontFamily: "ui-monospace, monospace" })
-            .hide().add(xhGroup);
-
-          const hideCrosshair = () => {
-            hLine.hide();
-            vLine.hide();
-            yPillBg.hide();
-            yPillTxt.hide();
-            xPillBg.hide();
-            xPillTxt.hide();
-            cursorPriceVal = null;
-          };
-
-          const onMove = (ev) => {
-            const xAx = chart.xAxis && chart.xAxis[0];
-            const yAx = chart.yAxis && chart.yAxis[0];
-            if (!xAx || !yAx) return;
-            const rect = chart.container.getBoundingClientRect();
-            const cx = ev.clientX - rect.left;
-            const cy = ev.clientY - rect.top;
-            const pLeft = chart.plotLeft;
-            const pRight = chart.plotLeft + chart.plotWidth;
-            const yTop = yAx.top;
-            const yBot = yAx.top + yAx.height;
-
-            if (cx < pLeft || cx > pRight || cy < yTop || cy > yBot) {
-              hideCrosshair();
-              renderOhlcBar(hoveredBar || latestBar, null);
-              return;
-            }
-
-            const price = yAx.toValue(cy, false);
-            if (!Number.isFinite(price)) return;
-            cursorPriceVal = price;
-
-            // 1. Crisp horizontal dashed price line across the entire plot width
-            const yPx = Math.round(cy) + 0.5;
-            hLine.attr({ d: ["M", pLeft, yPx, "L", pRight, yPx] }).show();
-
-            // 2. Right Y-axis price pill
-            const pStr = `₹${price.toFixed(2)}`;
-            yPillTxt.attr({ text: pStr }).show();
-            const tb = yPillTxt.getBBox();
-            const pillW = Math.max(58, Math.ceil(tb.width) + 12);
-            const pillH = 20;
-            const pillY = Math.max(yTop, Math.min(yBot - pillH, Math.round(cy - pillH / 2)));
-            const pillX = pRight + 2;
-            yPillBg.attr({ x: pillX, y: pillY, width: pillW, height: pillH }).show();
-            yPillTxt.attr({ x: Math.round(pillX + (pillW - tb.width) / 2), y: pillY + 14 }).show();
-
-            // 3. Always find the exact nearest visible candle directly from cursor X (zero stickiness on sparse charts!)
-            let bar = null;
-            let snapX = null;
-            const s0 = chart.series && chart.series[0];
-            if (s0 && s0.points && s0.points.length) {
-              let bestPt = null, bestDist = Infinity;
-              for (const pt of s0.points) {
-                if (pt.plotX === undefined || pt.isNull) continue;
-                const px = pLeft + pt.plotX;
-                if (px < pLeft - 2 || px > pRight + 2) continue;
-                const d = Math.abs(px - cx);
-                if (d < bestDist) { bestDist = d; bestPt = pt; snapX = px; }
+        return window.TVChartEngine.render(containerId, stock, tf, {
+          ...opts,
+          currency: "₹",
+          locale: "en-IN",
+          theme: getChartColors(),
+          renderVolStory: renderVolStoryStrip,
+          filterZones: (st, curTf, fo) => {
+            const curRank = tfRank[curTf] || 2;
+            let hiddenTested = 0;
+            const zones = (st.zones_plot || []).filter((z) => {
+              const isHi = !!(fo.highlightKey && z.pattern.includes(fo.highlightKey));
+              if (isHi) return true;
+              const isQuarterFloorOnQM = z.tf === "Q" && (curTf === "Q" || curTf === "M") && z.kind === "DEMAND";
+              if (isTestedZone(z) && !fo.showTested && !isQuarterFloorOnQM) {
+                hiddenTested++;
+                return false;
               }
-              if (bestPt) bar = barByTs.get(bestPt.x);
+              if (fo.allTfs) {
+                if (curRank >= 4) return (tfRank[z.tf] || 1) >= curRank;
+                return true;
+              }
+              const zHi = Math.max(z.proximal, z.distal);
+              if (curTf === "Y") return z.tf === "Y";
+              if (curTf === "H") return z.tf === "H" || z.tf === "Y";
+              if (curTf === "Q") return z.tf === "Q";
+              if (curTf === "M") return z.tf === "M" || (z.tf === "Q" && z.kind === "DEMAND");
+              if (curTf === "W") {
+                if (z.tf !== "W" && z.tf !== "M") return false;
+                if (fo.mode === "beginner" && z.kind === "DEMAND" && zHi < st.cmp * 0.65) return false;
+                return true;
+              }
+              if (curTf === "D") {
+                if (z.tf !== "D" && z.tf !== "W") return false;
+                if (fo.mode === "beginner" && z.kind === "DEMAND" && zHi < st.cmp * 0.72) return false;
+                if (fo.mode === "beginner" && z.kind === "SUPPLY" && z.tf === "D" && zHi < st.cmp * 1.12) return false;
+                return true;
+              }
+              return z.tf === curTf;
+            });
+            return { zones, hiddenTested };
+          },
+          formatZoneLabel: (z, yLowVal, yHighVal) => {
+            if (mode === "advanced") {
+              const st = isTestedZone(z) ? ` [${z.status}]` : "";
+              return `${z.pattern}${st} · ₹${yLowVal}–₹${yHighVal}`;
             }
-            if (bar && Number.isFinite(snapX)) {
-              hoveredBar = bar;
-              const xPx = Math.round(Math.max(pLeft, Math.min(pRight, snapX))) + 0.5;
-              vLine.attr({ d: ["M", xPx, yTop, "L", xPx, yBot] }).show();
-              const dStr = fmtBarDate(bar.date);
-              xPillTxt.attr({ text: dStr }).show();
-              const db = xPillTxt.getBBox();
-              const dw = Math.max(54, Math.ceil(db.width) + 12);
-              const dh = 19;
-              const dx = Math.max(pLeft, Math.min(pRight - dw, Math.round(xPx - dw / 2)));
-              const dy = Math.round(yBot + 2);
-              xPillBg.attr({ x: dx, y: dy, width: dw, height: dh }).show();
-              xPillTxt.attr({ x: Math.round(dx + (dw - db.width) / 2), y: dy + 13 }).show();
+            const tfWord = { Y: "Yearly", H: "Half-Yr", Q: "Quarterly", M: "Monthly", W: "Weekly", D: "Daily" }[z.tf] || z.tf;
+            if (z.kind === "DEMAND") {
+              if (z.pattern.includes("IPO 1-Red")) return `IPO REVERSAL FLOOR · ₹${yLowVal}–₹${yHighVal}`;
+              if (z.pattern.includes("1-Red")) return `STRONG BUY (1-Red ${tfWord}) · ₹${yLowVal}–₹${yHighVal}`;
+              if (z.tf === "Q" || z.tf === "H") return `BIG FLOOR (${tfWord}) · ₹${yLowVal}–₹${yHighVal}`;
+              if (z.tf === "D") return `BUY ENTRY (${tfWord}) · ₹${yLowVal}–₹${yHighVal}`;
+              if (yHighVal < stock.cmp * 0.85) return `DEEP BUY FLOOR (${tfWord}) · ₹${yLowVal}–₹${yHighVal}`;
+              return `BUY ZONE (${tfWord}) · ₹${yLowVal}–₹${yHighVal}`;
             } else {
-              vLine.hide();
-              xPillBg.hide();
-              xPillTxt.hide();
+              if (z.tf === "H") return `ATH SELL WALL (${tfWord}) · ₹${yLowVal}–₹${yHighVal}`;
+              if (z.tf === "M" && yLowVal > stock.cmp * 1.50) return `MACRO SELL WALL (${tfWord}) · ₹${yLowVal}–₹${yHighVal}`;
+              if (z.tf === "M") return `MAJOR SELL WALL (${tfWord}) · ₹${yLowVal}–₹${yHighVal}`;
+              if (z.tf === "W") return `TARGET / SELL WALL (${tfWord}) · ₹${yLowVal}–₹${yHighVal}`;
+              return `NEAR RESISTANCE (${tfWord}) · ₹${yLowVal}–₹${yHighVal}`;
             }
-            renderOhlcBar(hoveredBar || latestBar, cursorPriceVal);
-          };
-
-          const onLeave = () => {
-            hideCrosshair();
-            hoveredBar = latestBar;
-            renderOhlcBar(latestBar, null);
-          };
-
-          chart.container.addEventListener("pointermove", onMove);
-          chart.container.addEventListener("pointerleave", onLeave);
-          chart._xhairCleanup = () => {
-            chart.container.removeEventListener("pointermove", onMove);
-            chart.container.removeEventListener("pointerleave", onLeave);
-          };
-        }
-
-        return chart;
+          },
+        });
       }
 
       function renderModalChart() {
@@ -2019,8 +1716,10 @@
           mode: modalMode,
           showTested: modalShowTested,
           allTfs: modalAllTfs,
+          showVolume: modalShowVol,
           ohlcBarId: "dlgChartOhlc",
           keyStripId: "dlgKeyStrip",
+          volStoryId: "dlgVolStory",
         });
       }
 
@@ -2039,6 +1738,11 @@
         document.getElementById("btnIrZoneScope").style.display = adv ? "" : "none";
         document.getElementById("btnIrTested").classList.toggle("active", iredaShowTested);
         document.getElementById("btnIrZoneScope").classList.toggle("active", iredaAllTfs);
+        const btnV = document.getElementById("btnIrVol");
+        if (btnV) {
+          btnV.classList.toggle("active", iredaShowVol);
+          btnV.setAttribute("aria-pressed", String(iredaShowVol));
+        }
       }
 
       function renderIredaInlineChart() {
@@ -2052,9 +1756,11 @@
           mode: iredaMode,
           showTested: iredaMode === "advanced" && iredaShowTested,
           allTfs: iredaMode === "advanced" && iredaAllTfs,
+          showVolume: iredaShowVol,
           highlightKey: iredaHighlightKey,
           ohlcBarId: "iredaInlineOhlc",
           keyStripId: "iredaKeyStrip",
+          volStoryId: "iredaVolStory",
         });
       }
 
@@ -2148,8 +1854,18 @@
         e.target.classList.toggle("active", modalShowLabels);
         renderModalChart();
       });
+      document.getElementById("btnDlgVol").addEventListener("click", (e) => {
+        modalShowVol = !modalShowVol;
+        e.target.classList.toggle("active", modalShowVol);
+        e.target.setAttribute("aria-pressed", String(modalShowVol));
+        renderModalChart();
+      });
 
       // Wire embedded IREDA 6-TF Candlestick Workbench controls
+      document.getElementById("btnIrVol").addEventListener("click", () => {
+        iredaShowVol = !iredaShowVol;
+        renderIredaInlineChart();
+      });
       document.querySelectorAll(".ir-mode").forEach((b) => {
         b.addEventListener("click", () => {
           iredaMode = b.dataset.mode;

@@ -345,7 +345,7 @@ def analyze_us_stock(item: tuple[str, list[str], str, str, str]) -> tuple[dict[s
 
     def pack_bars(src: list[dict[str, Any]], e20_a: list[float | None], e50_a: list[float | None], limit: int) -> list[list[Any]]:
         st = max(0, len(src) - limit)
-        return [[src[i]["d"], src[i]["o"], src[i]["h"], src[i]["l"], src[i]["c"], e20_a[i], e50_a[i]] for i in range(st, len(src))]
+        return [[src[i]["d"], src[i]["o"], src[i]["h"], src[i]["l"], src[i]["c"], e20_a[i], e50_a[i], int(src[i].get("v", 0))] for i in range(st, len(src))]
 
     plot_dz = sorted(
         [z for z in all_dz if z["distal"] < cmp_val * 1.05 and z["proximal"] >= cmp_val * 0.42 and z["touches"] <= 3],
@@ -372,6 +372,7 @@ def analyze_us_stock(item: tuple[str, list[str], str, str, str]) -> tuple[dict[s
         "d20": d_e20[-1], "d50": d_e50[-1], "d200": d_e200[-1],
         "w20": w_e20[-1], "w50": w_e50[-1], "m20": m_e20[-1], "m50": m_e50[-1],
     }
+    vol_vsa = ds.compute_volume_story(d_bars, w_bars, emas, best_dz, nearest_sz, "$")
     bt_trades = ds.run_walkforward_backtest(sym, d_bars, w_bars, m_bars)
     closing_forecast = compute_us_closing_forecast(sym, cmp_val, d_bars, m_bars, emas, best_dz, trade_plan)
 
@@ -381,7 +382,7 @@ def analyze_us_stock(item: tuple[str, list[str], str, str, str]) -> tuple[dict[s
         "ath": ath, "dd_ath_pct": dd_ath, "ret_1m": ret_1m, "ret_3m": ret_3m,
         "emas": emas, "tier": tier, "score": score, "action_note": action_note,
         "best_dz": best_dz, "deep_dz": deep_dz, "nearest_sz": nearest_sz,
-        "trade_plan": trade_plan, "closing_forecast": closing_forecast,
+        "trade_plan": trade_plan, "vol_vsa": vol_vsa, "closing_forecast": closing_forecast,
         "zones_plot": zones_plot,
         "charts": {
             "Y": pack_bars(y_bars, y_e20, y_e50, 25),
